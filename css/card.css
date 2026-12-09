@@ -32,7 +32,7 @@
   margin-bottom: var(--space-6, 32px);
 }
 
-/* Вариант: заголовок слева, описание справа (главный axis — row) */
+
 .section-intro--split {
   display: flex;
   align-items: baseline;
@@ -40,7 +40,7 @@
   gap: var(--space-5, 24px);
 }
 
-/* Вариант: всё по центру, друг под другом */
+
 .section-intro--center {
   text-align: center;
 }
@@ -49,17 +49,29 @@
   margin-inline: auto;
 }
 
-/* Списки карточек: перенос на новую строку, карточки не растягиваются */
+/* Бренды и хронология: двумерная сетка карточек (строки + столбцы).
+   auto-fit сам решает, сколько колонок помещается;
+   minmax задаёт минимальную ширину колонки, 1fr делит остаток поровну;
+   min(100%, ...) защищает от overflow, когда контейнер уже минимальной колонки. */
 .brands__list,
-.timeline__list,
-.community__list {
-  display: flex;
-  flex-wrap: wrap;
+.timeline__list {
+  display: grid;
   gap: var(--space-4, 16px);
 }
 
 .brands__list {
-  justify-content: flex-start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+}
+
+.timeline__list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+/* Отзывы: одномерный перенос карточек, остаётся Flexbox */
+.community__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4, 16px);
 }
 
 /* Общий вид карточек */
@@ -73,21 +85,14 @@
   padding: var(--space-5, 24px);
 }
 
-/* Бренды: 6 в ряд, ниже 160px не сжимаются, а переносятся */
+/* Бренды: Grid снаружи, внутри карточки Flexbox (одна ось: иконка, название, год) */
 .brand-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  flex: 1 1 160px;
-  max-width: 200px;
 }
 
-
-.timeline-card {
-  flex: 1 1 240px;
-  max-width: 400px;
-}
 .review-card {
   flex: 1 1 320px;
 }

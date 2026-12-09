@@ -13,7 +13,7 @@
  
 .button--primary {
   background-color: var(--color-accent, #e8622c);
-  color: #fff;
+  color: var(--color-on-accent, #0a0b0d);
 }
  
 .button--primary:hover {
