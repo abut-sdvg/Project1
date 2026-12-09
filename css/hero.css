@@ -37,6 +37,8 @@
 .hero__title {
   font-size: var(--font-size-2xl, 2.75rem);
   margin-bottom: var(--space-4, 16px);
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .hero__lead {
