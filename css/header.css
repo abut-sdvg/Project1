@@ -48,9 +48,11 @@
   border-radius: var(--radius-sm, 6px);
   font-size: var(--font-size-sm, 0.875rem);
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.site-header__login:hover {
+.site-header__login:hover,
+.site-header__login:focus-visible {
   background-color: var(--color-accent, #e8622c);
   color: var(--color-on-accent, #0a0b0d);
 }
