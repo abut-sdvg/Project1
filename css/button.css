@@ -8,15 +8,28 @@
   font-size: var(--font-size-sm, 0.875rem);
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
  
 .button--primary {
   background-color: var(--color-accent, #e8622c);
-  color: #fff;
+  color: var(--color-on-accent, #0a0b0d);
 }
  
-.button--primary:hover {
+.button--primary:hover,
+.button--primary:focus-visible {
   background-color: var(--color-accent-hover, #d4551f);
+  transform: translateY(-2px);
 }
-/* задаются стили кнопки, поведение при наведении*/
+
+/* transform — заметное пространственное движение, при reduced-motion его убираем */
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .button--primary:hover,
+  .button--primary:focus-visible {
+    transform: none;
+  }
+}
