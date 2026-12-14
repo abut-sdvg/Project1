@@ -5,6 +5,25 @@
   Каждый блок сначала проверяет, что нужные элементы найдены,
   и только потом назначает обработчики.
 */
+
+/* Показ / скрытие пароля */
+
+const passwordToggles = document.querySelectorAll('[data-password-toggle]');
+
+const setPasswordVisible = (toggle, isVisible) => {
+  const input = document.getElementById(toggle.getAttribute('aria-controls'));
+  if (!input) return;
+
+  input.type = isVisible ? 'text' : 'password';
+  toggle.setAttribute('aria-pressed', String(isVisible));
+  toggle.setAttribute('aria-label', isVisible ? 'Скрыть пароль' : 'Показать пароль');
+};
+
+passwordToggles.forEach((toggle) => {
+  toggle.addEventListener('click', () => {
+    setPasswordVisible(toggle, toggle.getAttribute('aria-pressed') !== 'true');
+  });
+});
 /* Overlay входа / регистрации */
 
 const authOverlay = document.querySelector('#auth-overlay');
@@ -40,6 +59,7 @@ if (authOverlay && openAuthButton && loginSection && registerSection) {
     });
     document.body.classList.remove('body--locked');
     openAuthButton.setAttribute('aria-expanded', 'false');
+    passwordToggles.forEach((toggle) => setPasswordVisible(toggle, false))
 
     if (lastFocused instanceof HTMLElement) lastFocused.focus();
   };
@@ -87,5 +107,82 @@ if (authOverlay && openAuthButton && loginSection && registerSection) {
         first.focus();
       }
     }
+  });
+}
+/* Header: тень после прокрутки, скрытие при прокрутке вниз */
+
+const header = document.querySelector('.site-header');
+
+if (header) {
+  let lastScrollY = window.scrollY;
+
+  const updateHeader = () => {
+    const currentScrollY = window.scrollY;
+    const isScrollingDown = currentScrollY > lastScrollY;
+
+    header.classList.toggle('site-header--scroll', currentScrollY > header.offsetHeight);
+    header.classList.toggle('site-header--hidden', isScrollingDown && currentScrollY > header.offsetHeight);
+    lastScrollY = currentScrollY;
+  };
+
+  window.addEventListener('scroll', updateHeader, { passive: true });
+  updateHeader(); // страница может открыться уже прокрученной
+}
+
+/* Анимация цифр (годы в хронологии) при наведении */
+
+const timelineCards = document.querySelectorAll('.timeline-card');
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+if (timelineCards.length > 0 && !prefersReducedMotion) {
+  const DURATION = 700;
+
+  timelineCards.forEach((card) => {
+    const yearElement = card.querySelector('.timeline-card__year');
+    if (!yearElement) return;
+
+    const finalText = yearElement.textContent.trim();
+    const target = Number.parseInt(finalText, 10);
+    if (Number.isNaN(target)) return;
+
+    // CSS-анимация обводки берёт длительность отсюда
+    card.style.setProperty('--count-duration', `${DURATION}ms`);
+
+    let frameId = null;
+
+    const stop = () => {
+      if (frameId !== null) {
+        cancelAnimationFrame(frameId);
+        frameId = null;
+      }
+    };
+
+    const start = () => {
+      stop();
+      card.classList.add('timeline-card--counting');
+      const startTime = performance.now();
+
+      const step = (now) => {
+        const progress = Math.min((now - startTime) / DURATION, 1);
+        const eased = 1 - (1 - progress) ** 3;
+        yearElement.textContent = String(Math.round(target * eased));
+
+        if (progress < 1) {
+          frameId = requestAnimationFrame(step);
+        } else {
+          frameId = null;
+          card.classList.remove('timeline-card--counting'); // счёт закончился
+        }
+      };
+
+      frameId = requestAnimationFrame(step);
+    };
+
+    card.addEventListener('mouseenter', start);
+    card.addEventListener('mouseleave', () => {
+      stop();
+      card.classList.remove('timeline-card--counting');
+      yearElement.textContent = finalText; // всегда возвращаем исходный год
+    });
   });
 }
