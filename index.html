@@ -19,13 +19,14 @@
                     <li class="main-nav__item"><a class="main-nav__link" href="statistics.html">Статистика</a></li>
                 </ul>
             </nav>
-            <button class="site-header__login" type="button" id="open-auth">Войти</button>
+            <button class="site-header__login" type="button" id="open-auth" aria-haspopup="dialog" aria-controls="auth-overlay" aria-expanded="false">Войти</button>
         </div>
     </header>
 
-    <div class="auth-overlay" style="display: none">
+    <div class="auth-overlay" id="auth-overlay" hidden>
         <!-- Форма Входа -->
-        <section id="login-section" class="auth-form" aria-labelledby="login-heading" style="display: none">
+        <section id="login-section" class="auth-form" role="dialog" aria-modal="true" aria-labelledby="login-heading" hidden>
+        <button class="auth-form__close" type="button" aria-label="Закрыть окно">×</button>
             <h2 id="login-heading" class="auth-form__title">Вход в AutoChronic</h2>
             <p class="auth-form__lead">Вернитесь к любимым моделям и продолжите исследовать историю автомобилей.</p>
 
@@ -37,13 +38,14 @@
 
                 <div class="auth-form__field">
                     <label class="auth-form__label" for="login-password">Пароль</label>
-                    <input class="auth-form__input" type="password" id="login-password" name="password" placeholder="Введите пароль" required autocomplete="current-password">
+                    <div class="auth-form__password">
+                        <input class="auth-form__input" type="password" id="login-password" name="password" placeholder="Введите пароль" required autocomplete="current-password">
+                        <button class="auth-form__toggle" type="button" data-password-toggle aria-controls="login-password" aria-pressed="false" aria-label="Показать пароль">
+                            <img src="assets/images/eye.png" alt="" width="16" height="16">
+                        </button>
+                    </div>
                 </div>
 
-                <div class="auth-form__checkbox-field">
-                    <input type="checkbox" id="login-show-password">
-                    <label for="login-show-password">Показать пароль</label>
-                </div>
 
                 <div class="auth-form__checkbox-field">
                     <input type="checkbox" id="login-remember" name="remember">
@@ -58,7 +60,8 @@
         </section>
 
         <!-- Форма Регистрации -->
-        <section id="register-section" class="auth-form" aria-labelledby="register-heading" style="display: none">
+        <section id="register-section" class="auth-form" role="dialog" aria-modal="true" aria-labelledby="register-heading" hidden>
+        <button class="auth-form__close" type="button" aria-label="Закрыть окно">×</button>
             <h2 id="register-heading" class="auth-form__title">Создать аккаунт</h2>
             <p class="auth-form__lead">Сохраняйте редкие находки и собирайте свою коллекцию автомобильной истории.</p>
 
@@ -75,19 +78,23 @@
 
                 <div class="auth-form__field">
                     <label class="auth-form__label" for="register-password">Пароль</label>
-                    <input class="auth-form__input" type="password" id="register-password" name="password" placeholder="Придумайте пароль" required autocomplete="new-password" minlength="8">
-                    <button class="auth-form__toggle" type="button" aria-label="Показать пароль">
-                       <img src="assets/images/eye.png" alt="" width="16" height="16">
-                    </button>
+                    <div class="auth-form__password">
+                        <input class="auth-form__input" type="password" id="register-password" name="password" placeholder="Придумайте пароль" required autocomplete="new-password" minlength="8">
+                        <button class="auth-form__toggle" type="button" data-password-toggle aria-controls="register-password" aria-pressed="false" aria-label="Показать пароль">
+                            <img src="assets/images/eye.png" alt="" width="16" height="16">
+                        </button>
+                    </div>
                     <p class="auth-form__hint">Не менее 8 символов, включая буквы и цифры.</p>
                 </div>
 
                 <div class="auth-form__field">
                     <label class="auth-form__label" for="register-password-confirm">Подтверждение пароля</label>
-                    <input class="auth-form__input" type="password" id="register-password-confirm" name="password_confirm" placeholder="Повторите пароль" required autocomplete="new-password" minlength="8">
-                    <button class="auth-form__toggle" type="button" aria-label="Показать пароль">
-                       <img src="assets/images/eye.png" alt="" width="16" height="16">
-                    </button>
+                    <div class="auth-form__password">
+                        <input class="auth-form__input" type="password" id="register-password-confirm" name="password_confirm" placeholder="Повторите пароль" required autocomplete="new-password" minlength="8">
+                        <button class="auth-form__toggle" type="button" data-password-toggle aria-controls="register-password-confirm" aria-pressed="false" aria-label="Показать пароль">
+                            <img src="assets/images/eye.png" alt="" width="16" height="16">
+                        </button>
+                    </div>
                 </div>
 
                 <div class="auth-form__checkbox-field">
@@ -232,6 +239,7 @@
             </div>
         </div>
     </footer>
+    <script src="scripts/script.js" defer></script>
 </body>
 </html>
 
