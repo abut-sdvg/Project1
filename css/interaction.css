@@ -1,0 +1,79 @@
+/*оверлей входа и регистрации*/
+/* Атрибут hidden должен побеждать display:flex из form.css */
+.auth-overlay[hidden],
+.auth-form[hidden] {
+  display: none;
+}
+
+.auth-overlay {
+  z-index: 100;
+  overflow-y: auto;
+}
+
+.auth-form {
+  position: relative;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.auth-form__close {
+  position: absolute;
+  top: var(--space-3, 12px);
+  right: var(--space-3, 12px);
+  width: 32px;
+  height: 32px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm, 6px);
+  color: var(--color-text-muted, #a3a7ad);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.auth-form__close:hover {
+  color: var(--color-text, #f5f5f5);
+}
+
+.auth-form__close:focus-visible {
+  outline: 2px solid var(--color-focus, #4da3ff);
+  outline-offset: 2px;
+}
+
+/* Блокировка прокрутки страницы под открытым overlay */
+.body--locked {
+  overflow: hidden;
+}
+
+/* Скрываем полосу прокрутки формы, сама прокрутка остаётся */
+.auth-form {
+  scrollbar-width: none;           /* Firefox */
+}
+
+.auth-form::-webkit-scrollbar {
+  display: none;                   /* Chrome, Edge, Safari */
+}
+
+/* Компактная форма на невысоких окнах */
+@media (max-height: 60rem) {
+  .auth-form {
+    padding: var(--space-5, 24px);
+  }
+
+  .auth-form__lead {
+    margin-block: var(--space-1, 4px) var(--space-4, 16px);
+  }
+
+  .auth-form__field {
+    margin-bottom: var(--space-3, 12px);
+  }
+
+  .auth-form__input {
+    padding: var(--space-2, 8px) var(--space-3, 12px);
+  }
+
+  .auth-form__hint {
+    margin-top: var(--space-1, 4px);
+  }
+}
