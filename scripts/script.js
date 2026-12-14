@@ -186,3 +186,72 @@ if (timelineCards.length > 0 && !prefersReducedMotion) {
     });
   });
 }
+/* Загрузка марок из data/cars.json */
+
+const brandsList = document.querySelector('#brands-list');
+const brandsStatus = document.querySelector('#brands-status');
+const brandsRetry = document.querySelector('#brands-retry');
+const brandsEmpty = document.querySelector('#brands-empty');
+const brandTemplate = document.querySelector('#brand-card-template');
+
+let carsData = []; // единый источник данных: позже пригодится для <select> в форме
+
+if (brandsList && brandsStatus && brandsRetry && brandsEmpty && brandTemplate) {
+  const setStatus = (text, { isError = false, canRetry = false } = {}) => {
+    brandsStatus.textContent = text;
+    brandsStatus.hidden = text === '';
+    brandsStatus.classList.toggle('brands__status--error', isError);
+    brandsRetry.hidden = !canRetry;
+  };
+
+  const renderBrands = (brands) => {
+    brandsList.replaceChildren(); // очищаем список: повторная загрузка не дублирует карточки
+
+    brands.forEach((brand) => {
+      const card = brandTemplate.content.cloneNode(true);
+      const icon = card.querySelector('.brand-card__icon');
+
+      icon.src = brand.icon;
+      card.querySelector('.brand-card__title').textContent = brand.brand;
+      card.querySelector('.brand-card__meta').textContent = `EST. ${brand.founded}`;
+
+      brandsList.append(card);
+    });
+  };
+
+  const loadBrands = async () => {
+    brandsEmpty.hidden = true; // сбрасываем при каждой попытке
+    setStatus('Загрузка марок…');
+
+    try {
+      const response = await fetch('data/cars.json');
+
+      // fetch не бросает ошибку на 404/500 — статус проверяем сами
+      if (!response.ok) {
+        throw new Error(`Ошибка загрузки: HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      if (!Array.isArray(data)) {
+        throw new Error('Неверный формат данных: ожидался массив');
+      }
+
+      carsData = data;
+      renderBrands(carsData);
+      setStatus('');
+      brandsEmpty.hidden = carsData.length > 0; // пустой массив — отдельная надпись
+    } catch (error) {
+      console.error(error);
+      carsData = [];
+      renderBrands([]);
+      setStatus('Не удалось загрузить марки. Проверьте соединение и попробуйте снова.', {
+        isError: true,
+        canRetry: true,
+      });
+    }
+  };
+
+  brandsRetry.addEventListener('click', loadBrands);
+  loadBrands();
+}

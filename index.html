@@ -137,43 +137,21 @@
                     <p class="section-lead">Исследуйте подробный путь развития каждого бренда, их ключевые триумфы и архивные линейки моделей.</p>
                 </div>
 
-                <div class="brands__list">
-                    <article class="brand-card">
-                        <img src="assets/images/icons/mercedes-benz-256.png" class="brand-card__icon" alt="" aria-hidden="true" width="32" height="32">
-                        <h3 class="brand-card__title">Mercedes-Benz</h3>
-                        <p class="brand-card__meta">EST. 1926</p>
-                    </article>
+                <p class="brands__status" id="brands-status" role="status" hidden></p>
+                <button class="brands__retry" type="button" id="brands-retry" hidden>
+                    <img src="assets/images/reload.png" alt="" width="16" height="16">
+                    <span>Повторить</span>
+                </button>
 
+                <div class="brands__list" id="brands-list"></div>
+                <p class="brands__empty" id="brands-empty" hidden>Список марок пока пуст.</p>
+                <template id="brand-card-template">
                     <article class="brand-card">
-                        <img src="assets/images/icons/bmw-256.png" class="brand-card__icon" alt="" aria-hidden="true" width="32" height="32">
-                        <h3 class="brand-card__title">BMW</h3>
-                        <p class="brand-card__meta">EST. 1916</p>
+                        <img class="brand-card__icon" src="" alt="" aria-hidden="true" width="32" height="32">
+                        <h3 class="brand-card__title"></h3>
+                        <p class="brand-card__meta"></p>
                     </article>
-
-                    <article class="brand-card">
-                        <img src="assets/images/icons/porsche-256.png" class="brand-card__icon" alt="" aria-hidden="true" width="32" height="32">
-                        <h3 class="brand-card__title">Porsche</h3>
-                        <p class="brand-card__meta">EST. 1931</p>
-                    </article>
-
-                    <article class="brand-card">
-                        <img src="assets/images/icons/ferrari.png" class="brand-card__icon" alt="" aria-hidden="true" width="32" height="32">
-                        <h3 class="brand-card__title">Ferrari</h3>
-                        <p class="brand-card__meta">EST. 1939</p>
-                    </article>
-
-                    <article class="brand-card">
-                        <img src="assets/images/icons/toyota-256.png" class="brand-card__icon" alt="" aria-hidden="true" width="32" height="32">
-                        <h3 class="brand-card__title">Toyota</h3>
-                        <p class="brand-card__meta">EST. 1937</p>
-                    </article>
-
-                    <article class="brand-card">
-                        <img src="assets/images/icons/ford-256.png" class="brand-card__icon" alt="" aria-hidden="true" width="32" height="32">
-                        <h3 class="brand-card__title">Ford</h3>
-                        <p class="brand-card__meta">EST. 1903</p>
-                    </article>
-                </div>
+                </template>
             </div>
         </section>
 
