@@ -273,3 +273,188 @@ if (registerBrandSelect) {
     carsData.forEach((car) => registerBrandSelect.append(new Option(car.brand, String(car.id))));
   });
 }
+
+/* Формы: проверка в браузере и обработка отправки */
+
+const FIELD_MESSAGES = {
+  name: {
+    valueMissing: 'Введите имя.',
+    tooShort: 'Имя слишком короткое: минимум 2 символа.',
+  },
+  email: {
+    valueMissing: 'Введите адрес электронной почты.',
+    typeMismatch: 'Адрес должен быть вида name@example.com.',
+  },
+  password: {
+    valueMissing: 'Введите пароль.',
+    tooShort: 'Пароль слишком короткий: минимум 8 символов.',
+    patternMismatch: 'Пароль должен содержать и буквы, и цифры.',
+  },
+  password_confirm: {
+    valueMissing: 'Повторите пароль.',
+    tooShort: 'Пароль слишком короткий: минимум 8 символов.',
+  },
+  interest: {
+    valueMissing: 'Выберите один из вариантов.',
+  },
+  agreement: {
+    valueMissing: 'Чтобы продолжить, примите условия использования.',
+  },
+};
+
+// Текст ошибки по field.validity; порядок ключей в FIELD_MESSAGES — это приоритет
+const getErrorMessage = (field) => {
+  const messages = FIELD_MESSAGES[field.name] ?? {};
+  const failedRule = Object.keys(messages).find((rule) => field.validity[rule]);
+
+  // customError (setCustomValidity) и непредусмотренные случаи — текст браузера/нашего правила
+  return failedRule ? messages[failedRule] : field.validationMessage;
+};
+
+// Показывает или убирает ошибку и связывает её с полем (для радиогруппы — со всеми кнопками)
+const setFieldError = (form, name, message) => {
+  const controls = form.querySelectorAll(`[name="${name}"]`);
+  const errorElement = form.querySelector(`[data-error-for="${name}"]`);
+  if (!errorElement) return;
+
+  controls.forEach((control) => {
+    const baseDescribedBy = control.dataset.describedby ?? '';
+
+    if (message) {
+      control.setAttribute('aria-invalid', 'true');
+      control.setAttribute('aria-describedby', [baseDescribedBy, errorElement.id].filter(Boolean).join(' '));
+    } else {
+      control.removeAttribute('aria-invalid');
+      if (baseDescribedBy) {
+        control.setAttribute('aria-describedby', baseDescribedBy);
+      } else {
+        control.removeAttribute('aria-describedby');
+      }
+    }
+  });
+
+  errorElement.textContent = message;
+  errorElement.hidden = message === '';
+};
+
+const validateField = (form, name) => {
+  const field = form.querySelector(`[name="${name}"]`);
+  const message = field.validity.valid ? '' : getErrorMessage(field);
+
+  setFieldError(form, name, message);
+  return message === '' ? null : field;
+};
+
+/*
+  Общая настройка формы: novalidate-проверка, ошибки после первой попытки отправки,
+  обновление при вводе, фокус на первое ошибочное поле.
+  Возвращает функцию сброса формы.
+*/
+const setupForm = (form, { applyCustomRules, onValid }) => {
+  const names = [...new Set(
+    [...form.elements].filter((element) => element.willValidate && element.name).map((element) => element.name),
+  )];
+  let attempted = false;
+
+  // Запоминаем «родные» aria-describedby (например, подсказку к паролю)
+  form.querySelectorAll('input, select').forEach((control) => {
+    control.dataset.describedby = control.getAttribute('aria-describedby') ?? '';
+  });
+
+  const validateAll = () => {
+    applyCustomRules?.(form);
+    const invalidFields = names.map((name) => validateField(form, name)).filter(Boolean);
+    return invalidFields[0] ?? null; // первое ошибочное поле в порядке разметки
+  };
+
+  form.addEventListener('input', () => {
+    applyCustomRules?.(form);
+    if (attempted) validateAll();
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    attempted = true;
+
+    const firstInvalid = validateAll();
+    if (firstInvalid) {
+      firstInvalid.focus();
+      return;
+    }
+
+    onValid(form);
+  });
+
+  return () => {
+    form.reset();
+    attempted = false;
+    applyCustomRules?.(form);
+    names.forEach((name) => setFieldError(form, name, ''));
+  };
+};
+
+const loginForm = document.querySelector('#login-form');
+const loginStatus = document.querySelector('#login-status');
+const registerForm = document.querySelector('#register-form');
+const registerResult = document.querySelector('#register-result');
+const registerSummary = document.querySelector('#register-summary');
+const registerJson = document.querySelector('#register-json');
+const registerAgain = document.querySelector('#register-again');
+
+if (loginForm && loginStatus && registerForm && registerResult && registerSummary && registerJson && registerAgain) {
+  /* Вход: серверной части пока нет, поэтому только проверка полей */
+  setupForm(loginForm, {
+    onValid: () => {
+      loginStatus.textContent = 'Поля заполнены верно. Вход заработает, когда появится серверная часть: данные никуда не отправлены.';
+      loginStatus.hidden = false;
+    },
+  });
+  loginForm.addEventListener('input', () => {
+    loginStatus.hidden = true;
+  });
+
+  /* Регистрация */
+
+  // Правило, которое нельзя выразить атрибутом: пароли должны совпадать
+  const checkPasswordMatch = (form) => {
+    const { password, password_confirm: confirm } = form.elements;
+    const mismatch = confirm.value !== '' && confirm.value !== password.value;
+
+    confirm.setCustomValidity(mismatch ? 'Пароли не совпадают.' : '');
+  };
+
+  // Данные формы -> объект с приведением типов. Пароль намеренно не читаем.
+  const collectRegisterData = (form) => {
+    const formData = new FormData(form);
+    const brandId = Number(formData.get('brand')); // '' -> 0
+
+    return {
+      name: formData.get('name').trim(),
+      email: formData.get('email').trim(),
+      brandId: brandId || null,
+      brand: carsData.find((car) => car.id === brandId)?.brand ?? null,
+      interest: formData.get('interest'),
+      agreement: formData.has('agreement'), // чекбокс -> boolean
+    };
+  };
+
+  const resetRegister = setupForm(registerForm, {
+    applyCustomRules: checkPasswordMatch,
+    onValid: (form) => {
+      const data = collectRegisterData(form);
+
+      registerSummary.textContent = `Спасибо, ${data.name}! Аккаунт появится, когда будет готова серверная часть.`;
+      registerJson.textContent = JSON.stringify(data, null, 2);
+      registerForm.hidden = true;
+      registerResult.hidden = false;
+      registerResult.focus();
+    },
+  });
+
+  registerAgain.addEventListener('click', () => {
+    resetRegister();
+    registerResult.hidden = true;
+    registerForm.hidden = false;
+    registerForm.querySelector('[name="name"]').focus();
+  });
+}
