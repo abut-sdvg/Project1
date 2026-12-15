@@ -30,10 +30,11 @@
             <h2 id="login-heading" class="auth-form__title">Вход в AutoChronic</h2>
             <p class="auth-form__lead">Вернитесь к любимым моделям и продолжите исследовать историю автомобилей.</p>
 
-            <form action="/login-endpoint" method="POST">
+            <form id="login-form">
                 <div class="auth-form__field">
                     <label class="auth-form__label" for="login-email">Электронная почта</label>
                     <input class="auth-form__input" type="email" id="login-email" name="email" placeholder="Введите ваш email" required autocomplete="email">
+                    <p class="auth-form__error" id="login-email-error" data-error-for="email" hidden></p>
                 </div>
 
                 <div class="auth-form__field">
@@ -44,14 +45,16 @@
                             <img src="assets/images/eye.png" alt="" width="16" height="16">
                         </button>
                     </div>
+                    <p class="auth-form__error" id="login-password-error" data-error-for="password" hidden></p>
                 </div>
-
 
                 <div class="auth-form__checkbox-field">
                     <input type="checkbox" id="login-remember" name="remember">
                     <label for="login-remember">Запомнить меня</label>
                     <a href="forgot-password.html">Забыли пароль?</a>
                 </div>
+
+                <p class="auth-form__status" id="login-status" role="status" hidden></p>
 
                 <button class="button button--primary" type="submit">Войти</button>
             </form>
@@ -65,26 +68,44 @@
             <h2 id="register-heading" class="auth-form__title">Создать аккаунт</h2>
             <p class="auth-form__lead">Сохраняйте редкие находки и собирайте свою коллекцию автомобильной истории.</p>
 
-            <form action="/register-endpoint" method="POST">
+            <form id="register-form">
                 <div class="auth-form__field">
                     <label class="auth-form__label" for="register-name">Имя</label>
-                    <input class="auth-form__input" type="text" id="register-name" name="name" placeholder="Как к вам обращаться?" required autocomplete="name">
+                    <input class="auth-form__input" type="text" id="register-name" name="name" placeholder="Как к вам обращаться?" required minlength="2" maxlength="50" autocomplete="name">
+                    <p class="auth-form__error" id="register-name-error" data-error-for="name" hidden></p>
                 </div>
 
                 <div class="auth-form__field">
                     <label class="auth-form__label" for="register-email">Электронная почта</label>
                     <input class="auth-form__input" type="email" id="register-email" name="email" placeholder="Введите ваш email" required autocomplete="email">
+                    <p class="auth-form__error" id="register-email-error" data-error-for="email" hidden></p>
                 </div>
+
+                <div class="auth-form__field">
+                    <label class="auth-form__label" for="register-brand">Любимая марка</label>
+                    <select class="auth-form__input" id="register-brand" name="brand">
+                        <option value="">Не выбрано</option>
+                    </select>
+                </div>
+
+                <fieldset class="auth-form__fieldset">
+                    <legend class="auth-form__legend">Что вам интереснее?</legend>
+                    <label class="auth-form__radio"><input type="radio" name="interest" value="classic" required> Классика</label>
+                    <label class="auth-form__radio"><input type="radio" name="interest" value="modern" required> Современные модели</label>
+                    <label class="auth-form__radio"><input type="radio" name="interest" value="electric" required> Электромобили</label>
+                    <p class="auth-form__error" id="register-interest-error" data-error-for="interest" hidden></p>
+                </fieldset>
 
                 <div class="auth-form__field">
                     <label class="auth-form__label" for="register-password">Пароль</label>
                     <div class="auth-form__password">
-                        <input class="auth-form__input" type="password" id="register-password" name="password" placeholder="Придумайте пароль" required autocomplete="new-password" minlength="8">
+                        <input class="auth-form__input" type="password" id="register-password" name="password" placeholder="Придумайте пароль" required autocomplete="new-password" minlength="8" pattern="(?=.*\d)(?=.*[A-Za-zА-Яа-яЁё]).{8,}" aria-describedby="register-password-hint">
                         <button class="auth-form__toggle" type="button" data-password-toggle aria-controls="register-password" aria-pressed="false" aria-label="Показать пароль">
                             <img src="assets/images/eye.png" alt="" width="16" height="16">
                         </button>
                     </div>
-                    <p class="auth-form__hint">Не менее 8 символов, включая буквы и цифры.</p>
+                    <p class="auth-form__hint" id="register-password-hint">Не менее 8 символов, включая буквы и цифры.</p>
+                    <p class="auth-form__error" id="register-password-error" data-error-for="password" hidden></p>
                 </div>
 
                 <div class="auth-form__field">
@@ -95,6 +116,7 @@
                             <img src="assets/images/eye.png" alt="" width="16" height="16">
                         </button>
                     </div>
+                    <p class="auth-form__error" id="register-password-confirm-error" data-error-for="password_confirm" hidden></p>
                 </div>
 
                 <div class="auth-form__checkbox-field">
@@ -104,9 +126,18 @@
                         и <a href="privacy.html">политикой конфиденциальности</a>.
                     </label>
                 </div>
+                <p class="auth-form__error" id="register-agreement-error" data-error-for="agreement" hidden></p>
 
                 <button class="button button--primary" type="submit">Зарегистрироваться</button>
             </form>
+
+            <div class="auth-form__result" id="register-result" tabindex="-1" hidden>
+                <h3 class="auth-form__result-title">Данные приняты</h3>
+                <p id="register-summary"></p>
+                <pre class="auth-form__json" id="register-json"></pre>
+                <p class="auth-form__hint">Данные никуда не отправлены. Пароль в результат не входит.</p>
+                <button class="button" type="button" id="register-again">Заполнить заново</button>
+            </div>
 
             <p class="auth-form__switch">Уже есть аккаунт? <a href="#login-section">Войти</a></p>
         </section>

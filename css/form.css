@@ -69,3 +69,79 @@
   border: none;
   cursor: pointer;
 }
+/* Добавить в конец css/form.css */
+
+/* Высокая форма регистрации не должна выходить за экран */
+.auth-form {
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.auth-form__input[aria-invalid="true"] {
+  border-color: var(--color-error, #ff6b57);
+}
+
+.auth-form__error {
+  margin-top: var(--space-2, 8px);
+  font-size: var(--font-size-sm, 0.875rem);
+  color: var(--color-error, #ff6b57);
+}
+
+.auth-form__status {
+  margin-bottom: var(--space-4, 16px);
+  font-size: var(--font-size-sm, 0.875rem);
+  color: var(--color-text-muted, #a3a7ad);
+}
+
+/* display выше перебивает атрибут hidden, возвращаем его действие */
+.auth-form__error[hidden],
+.auth-form__status[hidden],
+.auth-form__result[hidden] {
+  display: none;
+}
+
+.auth-form__fieldset {
+  min-width: 0;
+  margin: 0 0 var(--space-4, 16px);
+  padding: 0;
+  border: 0;
+}
+
+.auth-form__legend {
+  padding: 0;
+  margin-bottom: var(--space-2, 8px);
+  font-size: var(--font-size-sm, 0.875rem);
+}
+
+.auth-form__radio {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  margin-bottom: var(--space-2, 8px);
+  cursor: pointer;
+}
+
+.auth-form__input:focus-visible,
+.auth-form__radio input:focus-visible,
+.auth-form__checkbox-field input:focus-visible {
+  outline: 2px solid var(--color-accent, #e8622c);
+  outline-offset: 2px;
+}
+
+.auth-form__result:focus {
+  outline: none;
+}
+
+.auth-form__result-title {
+  margin-bottom: var(--space-2, 8px);
+}
+
+.auth-form__json {
+  margin: var(--space-3, 12px) 0;
+  padding: var(--space-3, 12px);
+  overflow-x: auto;
+  background-color: var(--color-surface-muted, #1c1e23);
+  border-radius: var(--radius-sm, 6px);
+  font-size: var(--font-size-sm, 0.875rem);
+  white-space: pre-wrap;
+}

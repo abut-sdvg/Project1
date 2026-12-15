@@ -40,7 +40,7 @@ if (authOverlay && openAuthButton && loginSection && registerSection) {
       section.hidden = section !== target;
     });
 
-    const firstField = target.querySelector('input:not([type="checkbox"])');
+    const firstField = target.querySelector('form:not([hidden]) input:not([type="checkbox"])');
     (firstField ?? target.querySelector('button, a'))?.focus();
   };
 
@@ -93,7 +93,10 @@ if (authOverlay && openAuthButton && loginSection && registerSection) {
     // Ловушка фокуса: Tab не уходит за пределы открытой формы
     if (event.key === 'Tab') {
       const active = authSections.find((section) => !section.hidden);
-      const focusable = active ? active.querySelectorAll('a[href], button, input') : [];
+      const focusable = active
+        ? [...active.querySelectorAll('a[href], button, input, select, textarea')]
+            .filter((element) => !element.disabled && !element.closest('[hidden]'))
+        : [];
       if (focusable.length === 0) return;
 
       const first = focusable[0];
@@ -249,9 +252,24 @@ if (brandsList && brandsStatus && brandsRetry && brandsEmpty && brandTemplate) {
         isError: true,
         canRetry: true,
       });
+    } finally {
+      // Сообщаем остальной странице (например, select в форме), что carsData обновился
+      document.dispatchEvent(new CustomEvent('cars:updated'));
     }
   };
 
   brandsRetry.addEventListener('click', loadBrands);
   loadBrands();
+}
+
+/* Список марок для select в форме регистрации */
+
+// Один источник данных: марки берём из carsData (cars.json)
+const registerBrandSelect = document.querySelector('#register-brand');
+
+if (registerBrandSelect) {
+  document.addEventListener('cars:updated', () => {
+    [...registerBrandSelect.options].slice(1).forEach((option) => option.remove()); // оставляем «Не выбрано»
+    carsData.forEach((car) => registerBrandSelect.append(new Option(car.brand, String(car.id))));
+  });
 }
