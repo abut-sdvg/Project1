@@ -1,0 +1,8 @@
+[
+  { "id": 1, "brand": "Mercedes-Benz", "founded": 1926, "icon": "assets/images/icons/mercedes-benz-256.png" },
+  { "id": 2, "brand": "BMW",           "founded": 1916, "icon": "assets/images/icons/bmw-256.png" },
+  { "id": 3, "brand": "Porsche",       "founded": 1931, "icon": "assets/images/icons/porsche-256.png" },
+  { "id": 4, "brand": "Ferrari",       "founded": 1939, "icon": "assets/images/icons/ferrari.png" },
+  { "id": 5, "brand": "Toyota",        "founded": 1937, "icon": "assets/images/icons/toyota-256.png" },
+  { "id": 6, "brand": "Ford",          "founded": 1903, "icon": "assets/images/icons/ford-256.png" }
+]

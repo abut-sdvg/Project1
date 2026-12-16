@@ -40,7 +40,7 @@ if (authOverlay && openAuthButton && loginSection && registerSection) {
       section.hidden = section !== target;
     });
 
-    const firstField = target.querySelector('input:not([type="checkbox"])');
+    const firstField = target.querySelector('form:not([hidden]) input:not([type="checkbox"])');
     (firstField ?? target.querySelector('button, a'))?.focus();
   };
 
@@ -93,7 +93,10 @@ if (authOverlay && openAuthButton && loginSection && registerSection) {
     // Ловушка фокуса: Tab не уходит за пределы открытой формы
     if (event.key === 'Tab') {
       const active = authSections.find((section) => !section.hidden);
-      const focusable = active ? active.querySelectorAll('a[href], button, input') : [];
+      const focusable = active
+        ? [...active.querySelectorAll('a[href], button, input, select, textarea')]
+            .filter((element) => !element.disabled && !element.closest('[hidden]'))
+        : [];
       if (focusable.length === 0) return;
 
       const first = focusable[0];
@@ -184,5 +187,288 @@ if (timelineCards.length > 0 && !prefersReducedMotion) {
       card.classList.remove('timeline-card--counting');
       yearElement.textContent = finalText; // всегда возвращаем исходный год
     });
+  });
+}
+/* Загрузка марок из data/cars.json */
+
+const brandsList = document.querySelector('#brands-list');
+const brandsStatus = document.querySelector('#brands-status');
+const brandsRetry = document.querySelector('#brands-retry');
+const brandsEmpty = document.querySelector('#brands-empty');
+const brandTemplate = document.querySelector('#brand-card-template');
+
+let carsData = []; // единый источник данных: позже пригодится для <select> в форме
+
+if (brandsList && brandsStatus && brandsRetry && brandsEmpty && brandTemplate) {
+  const setStatus = (text, { isError = false, canRetry = false } = {}) => {
+    brandsStatus.textContent = text;
+    brandsStatus.hidden = text === '';
+    brandsStatus.classList.toggle('brands__status--error', isError);
+    brandsRetry.hidden = !canRetry;
+  };
+
+  const renderBrands = (brands) => {
+    brandsList.replaceChildren(); // очищаем список: повторная загрузка не дублирует карточки
+
+    brands.forEach((brand) => {
+      const card = brandTemplate.content.cloneNode(true);
+      const icon = card.querySelector('.brand-card__icon');
+
+      icon.src = brand.icon;
+      card.querySelector('.brand-card__title').textContent = brand.brand;
+      card.querySelector('.brand-card__meta').textContent = `EST. ${brand.founded}`;
+
+      brandsList.append(card);
+    });
+  };
+
+  const loadBrands = async () => {
+    brandsEmpty.hidden = true; // сбрасываем при каждой попытке
+    setStatus('Загрузка марок…');
+
+    try {
+      const response = await fetch('data/cars.json');
+
+      // fetch не бросает ошибку на 404/500 — статус проверяем сами
+      if (!response.ok) {
+        throw new Error(`Ошибка загрузки: HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      if (!Array.isArray(data)) {
+        throw new Error('Неверный формат данных: ожидался массив');
+      }
+
+      carsData = data;
+      renderBrands(carsData);
+      setStatus('');
+      brandsEmpty.hidden = carsData.length > 0; // пустой массив — отдельная надпись
+    } catch (error) {
+      console.error(error);
+      carsData = [];
+      renderBrands([]);
+      setStatus('Не удалось загрузить марки. Проверьте соединение и попробуйте снова.', {
+        isError: true,
+        canRetry: true,
+      });
+    } finally {
+      // Сообщаем остальной странице (например, select в форме), что carsData обновился
+      document.dispatchEvent(new CustomEvent('cars:updated'));
+    }
+  };
+
+  brandsRetry.addEventListener('click', loadBrands);
+  loadBrands();
+}
+
+/* Список марок для select в форме регистрации */
+
+// Один источник данных: марки берём из carsData (cars.json)
+const registerBrandSelect = document.querySelector('#register-brand');
+
+if (registerBrandSelect) {
+  document.addEventListener('cars:updated', () => {
+    [...registerBrandSelect.options].slice(1).forEach((option) => option.remove()); // оставляем «Не выбрано»
+    carsData.forEach((car) => registerBrandSelect.append(new Option(car.brand, String(car.id))));
+  });
+}
+
+/* Формы: проверка в браузере и обработка отправки */
+
+const FIELD_MESSAGES = {
+  name: {
+    valueMissing: 'Введите имя.',
+    tooShort: 'Имя слишком короткое: минимум 2 символа.',
+  },
+  email: {
+    valueMissing: 'Введите адрес электронной почты.',
+    typeMismatch: 'Адрес должен быть вида name@example.com.',
+  },
+  password: {
+    valueMissing: 'Введите пароль.',
+    tooShort: 'Пароль слишком короткий: минимум 8 символов.',
+    patternMismatch: 'Пароль должен содержать и буквы, и цифры.',
+  },
+  password_confirm: {
+    valueMissing: 'Повторите пароль.',
+    tooShort: 'Пароль слишком короткий: минимум 8 символов.',
+  },
+  interest: {
+    valueMissing: 'Выберите один из вариантов.',
+  },
+  agreement: {
+    valueMissing: 'Чтобы продолжить, примите условия использования.',
+  },
+};
+
+// Текст ошибки по field.validity; порядок ключей в FIELD_MESSAGES — это приоритет
+const getErrorMessage = (field) => {
+  const messages = FIELD_MESSAGES[field.name] ?? {};
+  const failedRule = Object.keys(messages).find((rule) => field.validity[rule]);
+
+  // customError (setCustomValidity) и непредусмотренные случаи — текст браузера/нашего правила
+  return failedRule ? messages[failedRule] : field.validationMessage;
+};
+
+// Показывает или убирает ошибку и связывает её с полем (для радиогруппы — со всеми кнопками)
+const setFieldError = (form, name, message) => {
+  const controls = form.querySelectorAll(`[name="${name}"]`);
+  const errorElement = form.querySelector(`[data-error-for="${name}"]`);
+  if (!errorElement) return;
+
+  controls.forEach((control) => {
+    const baseDescribedBy = control.dataset.describedby ?? '';
+
+    if (message) {
+      control.setAttribute('aria-invalid', 'true');
+      control.setAttribute('aria-describedby', [baseDescribedBy, errorElement.id].filter(Boolean).join(' '));
+    } else {
+      control.removeAttribute('aria-invalid');
+      if (baseDescribedBy) {
+        control.setAttribute('aria-describedby', baseDescribedBy);
+      } else {
+        control.removeAttribute('aria-describedby');
+      }
+    }
+  });
+
+  errorElement.textContent = message;
+  errorElement.hidden = message === '';
+};
+
+const validateField = (form, name) => {
+  const field = form.querySelector(`[name="${name}"]`);
+  const message = field.validity.valid ? '' : getErrorMessage(field);
+
+  setFieldError(form, name, message);
+  return message === '' ? null : field;
+};
+
+/*
+  Общая настройка формы: novalidate-проверка, ошибки после первой попытки отправки,
+  обновление при вводе, фокус на первое ошибочное поле.
+  Возвращает функцию сброса формы.
+*/
+const setupForm = (form, { applyCustomRules, onValid }) => {
+  const names = [...new Set(
+    [...form.elements].filter((element) => element.willValidate && element.name).map((element) => element.name),
+  )];
+  let attempted = false;
+
+  // Запоминаем «родные» aria-describedby (например, подсказку к паролю)
+  form.querySelectorAll('input, select').forEach((control) => {
+    control.dataset.describedby = control.getAttribute('aria-describedby') ?? '';
+  });
+
+  const validateAll = () => {
+    applyCustomRules?.(form);
+    const invalidFields = names.map((name) => validateField(form, name)).filter(Boolean);
+    return invalidFields[0] ?? null; // первое ошибочное поле в порядке разметки
+  };
+
+  form.addEventListener('input', () => {
+    applyCustomRules?.(form);
+    if (attempted) validateAll();
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    attempted = true;
+
+    const firstInvalid = validateAll();
+    if (firstInvalid) {
+      firstInvalid.focus();
+      return;
+    }
+
+    onValid(form);
+  });
+
+  return () => {
+    form.reset();
+    attempted = false;
+    applyCustomRules?.(form);
+    names.forEach((name) => setFieldError(form, name, ''));
+  };
+};
+
+const loginForm = document.querySelector('#login-form');
+const loginStatus = document.querySelector('#login-status');
+const registerForm = document.querySelector('#register-form');
+const registerResult = document.querySelector('#register-result');
+const registerSummary = document.querySelector('#register-summary');
+const registerJson = document.querySelector('#register-json');
+const registerAgain = document.querySelector('#register-again');
+
+if (loginForm && loginStatus && registerForm && registerResult && registerSummary && registerJson && registerAgain) {
+  /* Вход: серверной части пока нет, поэтому только проверка полей */
+  setupForm(loginForm, {
+    onValid: () => {
+      loginStatus.textContent = 'Поля заполнены верно. Вход заработает, когда появится серверная часть: данные никуда не отправлены.';
+      loginStatus.hidden = false;
+    },
+  });
+  loginForm.addEventListener('input', () => {
+    loginStatus.hidden = true;
+  });
+
+  /* Регистрация */
+
+  // Правило, которое нельзя выразить атрибутом: пароли должны совпадать
+  const checkPasswordMatch = (form) => {
+    const { password, password_confirm: confirm } = form.elements;
+    const mismatch = confirm.value !== '' && confirm.value !== password.value;
+
+    confirm.setCustomValidity(mismatch ? 'Пароли не совпадают.' : '');
+  };
+
+  // Правило, которое нельзя выразить атрибутом: имя из пробелов не считается именем.
+  // minlength считает пробелы, поэтому «  » проходит атрибут, но не проходит trim().
+  const checkNameNotBlank = (form) => {
+    const { name } = form.elements;
+    const tooShort = name.value !== '' && name.value.trim().length < 2;
+
+    name.setCustomValidity(tooShort ? 'Имя должно содержать не менее 2 символов, не считая пробелов.' : '');
+  };
+
+  const applyRegisterRules = (form) => {
+    checkNameNotBlank(form);
+    checkPasswordMatch(form);
+  };
+
+  // Данные формы -> объект с приведением типов. Пароль намеренно не читаем.
+  const collectRegisterData = (form) => {
+    const formData = new FormData(form);
+    const brandId = Number(formData.get('brand')); // '' -> 0
+
+    return {
+      name: formData.get('name').trim(),
+      email: formData.get('email').trim(),
+      brandId: brandId || null,
+      brand: carsData.find((car) => car.id === brandId)?.brand ?? null,
+      interest: formData.get('interest'),
+      agreement: formData.has('agreement'), // чекбокс -> boolean
+    };
+  };
+
+  const resetRegister = setupForm(registerForm, {
+    applyCustomRules: applyRegisterRules,
+    onValid: (form) => {
+      const data = collectRegisterData(form);
+
+      registerSummary.textContent = `Спасибо, ${data.name}! Аккаунт появится, когда будет готова серверная часть.`;
+      registerJson.textContent = JSON.stringify(data, null, 2);
+      registerForm.hidden = true;
+      registerResult.hidden = false;
+      registerResult.focus();
+    },
+  });
+
+  registerAgain.addEventListener('click', () => {
+    resetRegister();
+    registerResult.hidden = true;
+    registerForm.hidden = false;
+    registerForm.querySelector('[name="name"]').focus();
   });
 }
