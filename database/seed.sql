@@ -1,22 +1,25 @@
--- Recipes: начальные данные. Импортировать после schema.sql.
+-- AutoChronic: начальные данные. Импортировать ПОСЛЕ schema.sql.
 
 -- Кодировка соединения на время импорта. Без этой строки клиент может прочитать файл
--- как latin1, и кириллица сохранится «кракозябрами» (ÐŸÑ€Ð¾...).
+-- как latin1, и кириллица сохранится «кракозябрами».
 SET NAMES utf8mb4;
 
-USE recipes_demo;
+USE autochronic;
 
--- Те же четыре категории, что были в data/categories.json.
-INSERT INTO categories (slug, title, description, icon, sort_order) VALUES
-  ('simple', 'Простые блюда', 'Время приготовления таких блюд не более 1 часа', 'assets/images/icon/menu.svg', 1),
-  ('kids', 'Детское', 'Самые полезные блюда, которые можно детям любого возраста', 'assets/images/icon/cook.svg', 2),
-  ('chef', 'От шеф-поваров', 'Требуют умения, времени и терпения, зато как в ресторане', 'assets/images/icon/chef.svg', 3),
-  ('holiday', 'На Праздник', 'Чем удивить гостей, чтобы все были сыты за праздничным столом', 'assets/images/icon/fire.svg', 4);
+-- Те же марки, что были в data/cars.json (id сохранены), плюс страна происхождения.
+-- Порядок значений в скобках соответствует порядку столбцов в списке после имени таблицы.
+INSERT INTO brands (id, name, country, founded, icon) VALUES
+  (1, 'Mercedes-Benz', 'Germany', 1926, 'assets/images/icons/mercedes-benz-256.png'),
+  (2, 'BMW',           'Germany', 1916, 'assets/images/icons/bmw-256.png'),
+  (3, 'Porsche',       'Germany', 1931, 'assets/images/icons/porsche-256.png'),
+  (4, 'Ferrari',       'Italy',   1939, 'assets/images/icons/ferrari.png'),
+  (5, 'Toyota',        'Japan',   1937, 'assets/images/icons/toyota-256.png'),
+  (6, 'Ford',          'USA',     1903, 'assets/images/icons/ford-256.png');
 
--- Два рецепта для проверки чтения. category_id берем подзапросом по slug,
--- чтобы не зависеть от того, какие id база выдала категориям.
-INSERT INTO recipes (category_id, title, cooking_time, difficulty, ingredients) VALUES
-  ((SELECT id FROM categories WHERE slug = 'simple'), 'Тыквенный супчик на кокосовом молоке', 40, 'easy',
-    'Тыква — 500 г\nКокосовое молоко — 400 мл\nЛук — 1 шт.\nИмбирь — 10 г'),
-  ((SELECT id FROM categories WHERE slug = 'holiday'), 'Запеченная курица с яблоками', 90, 'medium',
-    'Курица — 1,5 кг\nЯблоки — 3 шт.\nЧеснок — 4 зубчика\nРозмарин — 2 веточки');
+-- Отзывы для проверки чтения. brand_id должен ссылаться на существующую марку (внешний ключ).
+INSERT INTO reviews (brand_id, author, rating, text, created_at) VALUES
+  (1, 'Александр В.', 5, 'Платформа — настоящий шедевр для историков. Аналитические чарты и редкие факты о довоенных спорткарах затянули меня на часы.', '2026-11-20 10:00:00'),
+  (3, 'Мария К.',     5, 'Отлично собрана история Porsche: наконец-то в одном месте структурированный каталог с точными данными о моделях.', '2026-11-22 18:30:00'),
+  (6, 'Игорь П.',     4, 'Model T показана очень наглядно. Хотелось бы больше фотографий конвейера.', '2026-11-25 09:15:00'),
+  (4, 'Елена С.',     5, 'Ferrari 1939 года — отличный материал, читается на одном дыхании.', '2026-12-01 20:05:00'),
+  (5, 'Денис Л.',     4, 'Раздел про Prius интересный, жду больше статей про гибриды.', '2026-12-03 12:40:00');

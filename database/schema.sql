@@ -19,7 +19,7 @@ DROP TABLE IF EXISTS recipes;
 DROP TABLE IF EXISTS categories;
 
 -- Категории: справочник. Раньше эти данные лежали в data/categories.json.
-CREATE TABLE categories (
+CREATE TABLE brands (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   slug VARCHAR(30) NOT NULL,          -- короткий код для URL и <select>: simple, kids...
   title VARCHAR(80) NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE categories (
   icon VARCHAR(255) NOT NULL,         -- путь к иконке относительно страницы
   sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_categories_slug (slug)
+  UNIQUE KEY uq_brands_slug (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Рецепты: каждый относится ровно к одной категории (связь «многие к одному»).
