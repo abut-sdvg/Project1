@@ -423,6 +423,20 @@ if (loginForm && loginStatus && registerForm && registerResult && registerSummar
     confirm.setCustomValidity(mismatch ? 'Пароли не совпадают.' : '');
   };
 
+  // Правило, которое нельзя выразить атрибутом: имя из пробелов не считается именем.
+  // minlength считает пробелы, поэтому «  » проходит атрибут, но не проходит trim().
+  const checkNameNotBlank = (form) => {
+    const { name } = form.elements;
+    const tooShort = name.value !== '' && name.value.trim().length < 2;
+
+    name.setCustomValidity(tooShort ? 'Имя должно содержать не менее 2 символов, не считая пробелов.' : '');
+  };
+
+  const applyRegisterRules = (form) => {
+    checkNameNotBlank(form);
+    checkPasswordMatch(form);
+  };
+
   // Данные формы -> объект с приведением типов. Пароль намеренно не читаем.
   const collectRegisterData = (form) => {
     const formData = new FormData(form);
@@ -439,7 +453,7 @@ if (loginForm && loginStatus && registerForm && registerResult && registerSummar
   };
 
   const resetRegister = setupForm(registerForm, {
-    applyCustomRules: checkPasswordMatch,
+    applyCustomRules: applyRegisterRules,
     onValid: (form) => {
       const data = collectRegisterData(form);
 
