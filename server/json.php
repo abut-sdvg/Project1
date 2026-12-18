@@ -49,6 +49,8 @@ function require_method(array $allowed): string
 }
 
 // Тело запроса в формате JSON → массив PHP. Для fetch с JSON $_POST остается пустым.
+// Принимается только JSON-ОБЪЕКТ {...}: массив [...], число, строка, null и битый JSON — 400
+// ещё до проверки полей (иначе массив получил бы 422 с ошибками «пустых» полей).
 function read_json_body(): array
 {
     $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
@@ -57,33 +59,28 @@ function read_json_body(): array
         send_error(415, 'Ожидается тело запроса в формате JSON (Content-Type: application/json)');
     }
 
-    $data = json_decode((string) file_get_contents('php://input'), true);
+    $raw = (string) file_get_contents('php://input');
 
-    if (!is_array($data)) {
-        send_error(400, 'Тело запроса — не JSON-объект');
+    // Без второго аргумента json_decode превращает объект JSON в stdClass, а массив — в array.
+    // Так отличаем {} (пустой объект, это валидный запрос с пустыми полями) от [].
+    if (!(json_decode($raw) instanceof stdClass)) {
+        send_error(400, 'Тело запроса должно быть JSON-объектом');
     }
 
-    return $data;
+    return json_decode($raw, true);
 }
 
 // Последняя линия: любое необработанное исключение (нет config.php, база недоступна, ошибка SQL)
-// превращается в ответ 500. Подробности — в журнал, пользователю — короткое сообщение.
+// превращается в ответ 500. Подробности — только в журнал сервера, клиенту — всегда
+// одно и то же общее сообщение (текст исключения может раскрыть имя базы, пользователя, структуру SQL).
 set_exception_handler(function (Throwable $error): void {
-    error_log('[autochronic api] ' . $error->getMessage());
+    error_log(sprintf(
+        '[autochronic api] %s: %s in %s:%d',
+        get_class($error),
+        $error->getMessage(),
+        $error->getFile(),
+        $error->getLine()
+    ));
 
-    $debug = false;
-
-    try {
-        $debug = (bool) (load_config()['debug'] ?? false);
-    } catch (Throwable $configError) {
-        // Без настроек отладочные подробности не показываем.
-    }
-
-    $body = ['error' => 'Ошибка на сервере. Попробуйте позже'];
-
-    if ($debug) {
-        $body['debug'] = $error->getMessage();
-    }
-
-    send_json(500, $body);
+    send_error(500, 'Ошибка на сервере. Попробуйте позже');
 });
