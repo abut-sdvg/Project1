@@ -145,3 +145,23 @@
   font-size: var(--font-size-sm, 0.875rem);
   white-space: pre-wrap;
 }
+
+/* Статус отправки формы отзыва: ошибка и успех */
+.auth-form__status--error {
+  color: var(--color-error, #ff6b57);
+}
+
+.auth-form__status--success {
+  color: var(--color-success, #5cc98a);
+}
+
+/* Выбор в <select> и текстовом поле — тот же вид, что у остальных полей */
+select.auth-form__input {
+  appearance: auto;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
