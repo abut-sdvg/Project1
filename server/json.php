@@ -19,6 +19,7 @@ function send_json(int $status, $data): void
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
     // JSON_UNESCAPED_UNICODE — кириллица как есть, а не Ты...
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;

@@ -28,5 +28,11 @@ return [
         'user' => 'root',
         'password' => '',
     ],
-
+    // Cookie сессии (практика №8).
+    // cookie_secure: true — cookie отправляется только по HTTPS. В Codespaces адрес сайта —
+    // https://…app.github.dev, поэтому true.
+    // Если ключ убрать, Secure включится только при настоящем HTTPS ($_SERVER['HTTPS']).
+    'session' => [
+        'cookie_secure' => true,
+    ],
 ];
