@@ -181,6 +181,7 @@
                         <img class="brand-card__icon" src="" alt="" aria-hidden="true" width="32" height="32">
                         <h3 class="brand-card__title"></h3>
                         <p class="brand-card__meta"></p>
+                        <p class="brand-card__reviews"></p>
                     </article>
                 </template>
             </div>
@@ -222,16 +223,65 @@
                     <h2 class="section-title" id="community-title">Что говорят автолюбители</h2>
                 </div>
 
-                <div class="community__list">
+                <p class="brands__status" id="reviews-load-status" role="status" hidden></p>
+                <button class="brands__retry" type="button" id="reviews-retry" hidden>
+                    <img src="assets/images/reload.png" alt="" width="16" height="16">
+                    <span>Повторить</span>
+                </button>
+
+                <div class="community__list" id="reviews-list"></div>
+                <p class="brands__empty" id="reviews-empty" hidden>Отзывов пока нет. Станьте первым!</p>
+                <template id="review-card-template">
                     <article class="review-card">
-                        <p class="review-card__text">«Платформа — настоящий шедевр для историков. Аналитические чарты и редкие факты о довоенных спорткарах затянули меня на часы.»</p>
-                        <h3 class="review-card__author">Александр В., Коллекционер классики</h3>
+                        <p class="review-card__text"></p>
+                        <h3 class="review-card__author"></h3>
+                        <p class="review-card__meta"></p>
                     </article>
-                    <article class="review-card">
-                        <p class="review-card__text">«Отличная визуализация данных. Наконец-то в одном месте собран структурированный каталог с настолько точными ТТХ машин.»</p>
-                        <h3 class="review-card__author">Мария К., Автомобильный журналист</h3>
-                    </article>
-                </div>
+                </template>
+
+                <section class="review-form" aria-labelledby="review-form-title">
+                    <h3 class="review-form__title" id="review-form-title">Оставить отзыв</h3>
+                    <p class="auth-form__lead">Расскажите, что вам понравилось. Пароль и почта не нужны.</p>
+
+                    <form id="review-form" novalidate>
+                        <div class="auth-form__field">
+                            <label class="auth-form__label" for="review-author">Имя</label>
+                            <input class="auth-form__input" type="text" id="review-author" name="author" placeholder="Как к вам обращаться?" required minlength="2" maxlength="50" autocomplete="name">
+                            <p class="auth-form__error" id="review-author-error" data-error-for="author" hidden></p>
+                        </div>
+
+                        <div class="auth-form__field">
+                            <label class="auth-form__label" for="review-brand">Марка</label>
+                            <select class="auth-form__input" id="review-brand" name="brand_id" required>
+                                <option value="">Выберите марку</option>
+                            </select>
+                            <p class="auth-form__error" id="review-brand-error" data-error-for="brand_id" hidden></p>
+                        </div>
+
+                        <div class="auth-form__field">
+                            <label class="auth-form__label" for="review-rating">Оценка</label>
+                            <select class="auth-form__input" id="review-rating" name="rating" required>
+                                <option value="">Выберите оценку</option>
+                                <option value="5">5 — отлично</option>
+                                <option value="4">4 — хорошо</option>
+                                <option value="3">3 — нормально</option>
+                                <option value="2">2 — слабо</option>
+                                <option value="1">1 — плохо</option>
+                            </select>
+                            <p class="auth-form__error" id="review-rating-error" data-error-for="rating" hidden></p>
+                        </div>
+
+                        <div class="auth-form__field">
+                            <label class="auth-form__label" for="review-text">Отзыв</label>
+                            <textarea class="auth-form__input review-form__textarea" id="review-text" name="text" rows="4" placeholder="От 10 до 500 символов" required minlength="10" maxlength="500"></textarea>
+                            <p class="auth-form__error" id="review-text-error" data-error-for="text" hidden></p>
+                        </div>
+
+                        <p class="auth-form__status" id="review-status" role="status" hidden></p>
+
+                        <button class="button button--primary" type="submit" id="review-submit">Отправить отзыв</button>
+                    </form>
+                </section>
             </div>
         </section>
     </main>

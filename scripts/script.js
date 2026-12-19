@@ -189,7 +189,10 @@ if (timelineCards.length > 0 && !prefersReducedMotion) {
     });
   });
 }
-/* Загрузка марок из data/cars.json */
+/* Загрузка марок из API (api/brands.php, данные хранятся в MySQL) */
+
+const BRANDS_URL = 'api/brands.php';
+const REVIEWS_URL = 'api/reviews.php';
 
 const brandsList = document.querySelector('#brands-list');
 const brandsStatus = document.querySelector('#brands-status');
@@ -197,7 +200,7 @@ const brandsRetry = document.querySelector('#brands-retry');
 const brandsEmpty = document.querySelector('#brands-empty');
 const brandTemplate = document.querySelector('#brand-card-template');
 
-let carsData = []; // единый источник данных: позже пригодится для <select> в форме
+let carsData = []; // единый источник данных: <select> в формах регистрации и отзыва
 
 if (brandsList && brandsStatus && brandsRetry && brandsEmpty && brandTemplate) {
   const setStatus = (text, { isError = false, canRetry = false } = {}) => {
@@ -217,6 +220,7 @@ if (brandsList && brandsStatus && brandsRetry && brandsEmpty && brandTemplate) {
       icon.src = brand.icon;
       card.querySelector('.brand-card__title').textContent = brand.brand;
       card.querySelector('.brand-card__meta').textContent = `EST. ${brand.founded}`;
+      card.querySelector('.brand-card__reviews').textContent = `Отзывов: ${brand.reviewsCount}`;
 
       brandsList.append(card);
     });
@@ -227,9 +231,10 @@ if (brandsList && brandsStatus && brandsRetry && brandsEmpty && brandTemplate) {
     setStatus('Загрузка марок…');
 
     try {
-      const response = await fetch('data/cars.json');
+      const response = await fetch(BRANDS_URL);
 
-      // fetch не бросает ошибку на 404/500 — статус проверяем сами
+      // fetch не бросает ошибку на 404/500 — статус проверяем сами.
+      // При сбое сервера API тоже отвечает JSON, но нам важен только код статуса.
       if (!response.ok) {
         throw new Error(`Ошибка загрузки: HTTP ${response.status}`);
       }
@@ -264,15 +269,18 @@ if (brandsList && brandsStatus && brandsRetry && brandsEmpty && brandTemplate) {
 
 /* Список марок для select в форме регистрации */
 
-// Один источник данных: марки берём из carsData (cars.json)
-const registerBrandSelect = document.querySelector('#register-brand');
+// Один источник данных: марки берём из carsData (ответ api/brands.php)
+const brandSelects = document.querySelectorAll('#register-brand, #review-brand');
 
-if (registerBrandSelect) {
-  document.addEventListener('cars:updated', () => {
-    [...registerBrandSelect.options].slice(1).forEach((option) => option.remove()); // оставляем «Не выбрано»
-    carsData.forEach((car) => registerBrandSelect.append(new Option(car.brand, String(car.id))));
+document.addEventListener('cars:updated', () => {
+  brandSelects.forEach((select) => {
+    const selected = select.value; // не сбрасываем выбор пользователя при повторной загрузке
+
+    [...select.options].slice(1).forEach((option) => option.remove()); // оставляем первый пункт-подсказку
+    carsData.forEach((car) => select.append(new Option(car.brand, String(car.id))));
+    select.value = selected;
   });
-}
+});
 
 /* Формы: проверка в браузере и обработка отправки */
 
@@ -296,6 +304,20 @@ const FIELD_MESSAGES = {
   },
   interest: {
     valueMissing: 'Выберите один из вариантов.',
+  },
+  author: {
+    valueMissing: 'Введите имя.',
+    tooShort: 'Имя слишком короткое: минимум 2 символа.',
+  },
+  brand_id: {
+    valueMissing: 'Выберите марку из списка.',
+  },
+  rating: {
+    valueMissing: 'Выберите оценку.',
+  },
+  text: {
+    valueMissing: 'Напишите отзыв.',
+    tooShort: 'Отзыв слишком короткий: минимум 10 символов.',
   },
   agreement: {
     valueMissing: 'Чтобы продолжить, примите условия использования.',
@@ -470,5 +492,167 @@ if (loginForm && loginStatus && registerForm && registerResult && registerSummar
     registerResult.hidden = true;
     registerForm.hidden = false;
     registerForm.querySelector('[name="name"]').focus();
+  });
+}
+
+/* Отзывы: загрузка списка из api/reviews.php */
+
+const reviewsList = document.querySelector('#reviews-list');
+const reviewsLoadStatus = document.querySelector('#reviews-load-status');
+const reviewsRetry = document.querySelector('#reviews-retry');
+const reviewsEmpty = document.querySelector('#reviews-empty');
+const reviewTemplate = document.querySelector('#review-card-template');
+
+// Карточка отзыва. Любой текст из базы — только через textContent, не innerHTML:
+// отзыв с <script> покажется как обычный текст, а не выполнится.
+const createReviewCard = (review) => {
+  const card = reviewTemplate.content.cloneNode(true);
+  const date = new Date(review.createdAt.replace(' ', 'T'));
+  const dateText = Number.isNaN(date.getTime()) ? '' : ` · ${date.toLocaleDateString('ru-RU')}`;
+
+  card.querySelector('.review-card__text').textContent = review.text;
+  card.querySelector('.review-card__author').textContent = review.author;
+  card.querySelector('.review-card__meta').textContent = `${review.brand} · оценка ${review.rating}/5${dateText}`;
+
+  return card;
+};
+
+if (reviewsList && reviewsLoadStatus && reviewsRetry && reviewsEmpty && reviewTemplate) {
+  const setReviewsStatus = (text, { isError = false, canRetry = false } = {}) => {
+    reviewsLoadStatus.textContent = text;
+    reviewsLoadStatus.hidden = text === '';
+    reviewsLoadStatus.classList.toggle('brands__status--error', isError);
+    reviewsRetry.hidden = !canRetry;
+  };
+
+  const loadReviews = async () => {
+    reviewsEmpty.hidden = true;
+    setReviewsStatus('Загрузка отзывов…');
+
+    try {
+      const response = await fetch(REVIEWS_URL);
+
+      if (!response.ok) {
+        throw new Error(`Ошибка загрузки: HTTP ${response.status}`);
+      }
+
+      const reviews = await response.json();
+
+      if (!Array.isArray(reviews)) {
+        throw new Error('Неверный формат данных: ожидался массив');
+      }
+
+      reviewsList.replaceChildren(...reviews.map(createReviewCard));
+      setReviewsStatus('');
+      reviewsEmpty.hidden = reviews.length > 0;
+    } catch (error) {
+      console.error(error);
+      reviewsList.replaceChildren();
+      setReviewsStatus('Не удалось загрузить отзывы. Проверьте соединение и попробуйте снова.', {
+        isError: true,
+        canRetry: true,
+      });
+    }
+  };
+
+  reviewsRetry.addEventListener('click', loadReviews);
+  loadReviews();
+}
+
+/* Форма отзыва: проверка в браузере и отправка на сервер (POST api/reviews.php) */
+
+const reviewForm = document.querySelector('#review-form');
+const reviewSubmit = document.querySelector('#review-submit');
+const reviewStatus = document.querySelector('#review-status');
+
+if (reviewForm && reviewSubmit && reviewStatus) {
+  let isSending = false; // пока запрос идёт, повторная отправка запрещена
+
+  const setReviewStatus = (text, kind = '') => {
+    reviewStatus.textContent = text;
+    reviewStatus.hidden = text === '';
+    reviewStatus.classList.toggle('auth-form__status--error', kind === 'error');
+    reviewStatus.classList.toggle('auth-form__status--success', kind === 'success');
+  };
+
+  // Правило, которое нельзя выразить атрибутом: имя или отзыв из одних пробелов не считаются заполненными.
+  const applyReviewRules = (form) => {
+    const { author, text } = form.elements;
+
+    author.setCustomValidity(author.value !== '' && author.value.trim().length < 2
+      ? 'Имя должно содержать не менее 2 символов, не считая пробелов.' : '');
+    text.setCustomValidity(text.value !== '' && text.value.trim().length < 10
+      ? 'Отзыв должен содержать не менее 10 символов, не считая пробелов.' : '');
+  };
+
+  const collectReviewData = (form) => {
+    const formData = new FormData(form);
+
+    return {
+      author: formData.get('author').trim(),
+      brand_id: Number(formData.get('brand_id')) || null,
+      rating: Number(formData.get('rating')) || null,
+      text: formData.get('text').trim(),
+    };
+  };
+
+  // 422: ошибки сервера показываем у тех же полей, где показываем ошибки браузера
+  const showServerErrors = (form, errors) => {
+    const names = Object.keys(errors).filter((name) => form.elements[name]);
+
+    names.forEach((name) => setFieldError(form, name, String(errors[name])));
+    if (names.length > 0) form.elements[names[0]].focus();
+
+    return names.length > 0;
+  };
+
+  const sendReview = async (form) => {
+    if (isSending) return; // второй клик во время отправки ничего не создаёт
+    isSending = true;
+    reviewSubmit.disabled = true;
+    setReviewStatus('Отправка…');
+
+    try {
+      const response = await fetch(REVIEWS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(collectReviewData(form)),
+      });
+
+      // Тело ответа может оказаться не JSON (например, страница ошибки прокси)
+      const payload = await response.json().catch(() => null);
+
+      if (response.status === 201 && payload) {
+        // Успех: показываем сохранённую запись первой, форму очищаем
+        reviewsList?.prepend(createReviewCard(payload));
+        if (reviewsEmpty) reviewsEmpty.hidden = true;
+        resetReview();
+        setReviewStatus(`Спасибо, ${payload.author}! Отзыв о марке ${payload.brand} сохранён.`, 'success');
+        return;
+      }
+
+      if (response.status === 422 && payload?.errors && showServerErrors(form, payload.errors)) {
+        setReviewStatus('Сервер не принял данные. Исправьте поля, отмеченные ошибкой.', 'error');
+        return;
+      }
+
+      throw new Error(`Ошибка сервера: HTTP ${response.status}`);
+    } catch (error) {
+      // 500 или обрыв сети: введённые данные остаются в форме, можно отправить ещё раз
+      console.error(error);
+      setReviewStatus('Не удалось отправить отзыв. Введённые данные сохранены — попробуйте ещё раз.', 'error');
+    } finally {
+      isSending = false;
+      reviewSubmit.disabled = false;
+    }
+  };
+
+  const resetReview = setupForm(reviewForm, {
+    applyCustomRules: applyReviewRules,
+    onValid: sendReview,
+  });
+
+  reviewForm.addEventListener('input', () => {
+    if (!isSending) setReviewStatus('');
   });
 }
