@@ -66,6 +66,11 @@ if (authOverlay && openAuthButton && loginSection && registerSection) {
 
   openAuthButton.addEventListener('click', openOverlay);
 
+  // Другие части страницы (форма отзыва, регистрация, вход) управляют окном через события
+  document.addEventListener('auth:open', openOverlay);
+  document.addEventListener('auth:close', closeOverlay);
+  document.addEventListener('auth:show-login', () => showSection(loginSection));
+
   authOverlay.addEventListener('click', (event) => {
     // Закрытие: клик по затемнению или по крестику
     if (event.target === authOverlay || event.target.closest('.auth-form__close')) {
@@ -282,6 +287,129 @@ document.addEventListener('cars:updated', () => {
   });
 });
 
+/* Состояние входа и запросы к API */
+
+const SESSION_URL = 'api/session.php';
+const LOGIN_URL = 'api/login.php';
+const REGISTER_URL = 'api/register.php';
+const LOGOUT_URL = 'api/logout.php';
+
+// Единственное место, где страница помнит о входе. В localStorage ничего не лежит:
+// после обновления состояние запрашивается у сервера (api/session.php).
+// Права проверяет сервер на каждом запросе; эти данные нужны только для вида интерфейса.
+const auth = { user: null, csrfToken: '', failed: false };
+
+const headerUser = document.querySelector('#header-user');
+const logoutButton = document.querySelector('#logout-button');
+const authNotice = document.querySelector('#auth-notice');
+const reviewSessionStatus = document.querySelector('#review-session-status');
+const reviewGuest = document.querySelector('#review-guest');
+const reviewAs = document.querySelector('#review-as');
+
+const showAuthNotice = (text) => {
+  if (!authNotice) return;
+  authNotice.textContent = text;
+  authNotice.hidden = text === '';
+};
+
+// Запрос к API. Все изменяющие запросы несут CSRF-токен текущей сессии в заголовке.
+// Возвращает { status, payload }; payload — null, если ответ не JSON. Сбой сети — исключение.
+const apiRequest = async (url, { method = 'GET', body } = {}) => {
+  const headers = {};
+  if (method !== 'GET') headers['X-CSRF-Token'] = auth.csrfToken;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  const response = await fetch(url, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  const payload = await response.json().catch(() => null);
+
+  return { status: response.status, payload };
+};
+
+const refreshSession = async () => {
+  try {
+    const { status, payload } = await apiRequest(SESSION_URL);
+
+    if (status !== 200 || !payload || typeof payload.csrfToken !== 'string') {
+      throw new Error(`Не удалось узнать состояние входа: HTTP ${status}`);
+    }
+
+    auth.user = payload.authenticated ? payload.user : null;
+    auth.csrfToken = payload.csrfToken;
+    auth.failed = false;
+  } catch (error) {
+    console.error(error);
+    auth.user = null;
+    auth.csrfToken = '';
+    auth.failed = true;
+  }
+
+  document.dispatchEvent(new CustomEvent('auth:changed'));
+};
+
+// Один обработчик перерисовывает всё, что зависит от входа
+document.addEventListener('auth:changed', () => {
+  const isLoggedIn = auth.user !== null;
+  const reviewFormElement = document.querySelector('#review-form');
+
+  if (headerUser) {
+    headerUser.textContent = isLoggedIn ? auth.user.name : ''; // имя пользователя — только textContent
+    headerUser.hidden = !isLoggedIn;
+  }
+  if (openAuthButton) openAuthButton.hidden = isLoggedIn;
+  if (logoutButton) logoutButton.hidden = !isLoggedIn;
+  if (isLoggedIn) showAuthNotice('');
+
+  if (reviewSessionStatus) {
+    reviewSessionStatus.hidden = !auth.failed;
+    reviewSessionStatus.textContent = auth.failed ? 'Не удалось проверить вход. Обновите страницу.' : '';
+    reviewSessionStatus.classList.toggle('auth-form__status--error', auth.failed);
+  }
+  if (reviewGuest) reviewGuest.hidden = isLoggedIn || auth.failed;
+  if (reviewFormElement) reviewFormElement.hidden = !isLoggedIn;
+  if (reviewAs) reviewAs.textContent = isLoggedIn ? `Отзыв будет опубликован от имени «${auth.user.name}».` : '';
+});
+
+document.querySelector('#review-login')?.addEventListener('click', () => {
+  document.dispatchEvent(new CustomEvent('auth:open'));
+});
+
+if (logoutButton) {
+  logoutButton.addEventListener('click', async () => {
+    if (logoutButton.disabled) return;
+    logoutButton.disabled = true;
+
+    try {
+      const { status } = await apiRequest(LOGOUT_URL, { method: 'POST' });
+
+      if (status !== 200 && status !== 403) {
+        throw new Error(`Выход не выполнен: HTTP ${status}`);
+      }
+      // Не доверяем собственному ответу: состояние всегда запрашиваем у сервера
+      await refreshSession();
+
+      if (auth.user === null) {
+        document.dispatchEvent(new CustomEvent('auth:logout')); // формы чужих данных не хранят
+        showAuthNotice('');
+        openAuthButton?.focus();
+      } else {
+        showAuthNotice('Не удалось выйти. Повторите попытку.');
+      }
+    } catch (error) {
+      console.error(error);
+      showAuthNotice('Не удалось выйти: нет связи с сервером. Повторите попытку.');
+    } finally {
+      logoutButton.disabled = false;
+    }
+  });
+}
+
+refreshSession();
+
 /* Формы: проверка в браузере и обработка отправки */
 
 const FIELD_MESSAGES = {
@@ -295,19 +423,14 @@ const FIELD_MESSAGES = {
   },
   password: {
     valueMissing: 'Введите пароль.',
-    tooShort: 'Пароль слишком короткий: минимум 8 символов.',
-    patternMismatch: 'Пароль должен содержать и буквы, и цифры.',
+    tooShort: 'Пароль слишком короткий: минимум 12 символов.',
   },
   password_confirm: {
     valueMissing: 'Повторите пароль.',
-    tooShort: 'Пароль слишком короткий: минимум 8 символов.',
+    tooShort: 'Пароль слишком короткий: минимум 12 символов.',
   },
   interest: {
     valueMissing: 'Выберите один из вариантов.',
-  },
-  author: {
-    valueMissing: 'Введите имя.',
-    tooShort: 'Имя слишком короткое: минимум 2 символа.',
   },
   brand_id: {
     valueMissing: 'Выберите марку из списка.',
@@ -367,6 +490,73 @@ const validateField = (form, name) => {
   return message === '' ? null : field;
 };
 
+// 422: ошибки сервера показываем у тех же полей, где показываем ошибки браузера.
+// Возвращает true, если хотя бы одну ошибку удалось привязать к полю формы.
+const showServerErrors = (form, errors) => {
+  const names = Object.keys(errors).filter((name) => form.querySelector(`[name="${name}"]`));
+
+  names.forEach((name) => setFieldError(form, name, String(errors[name])));
+  // querySelector, а не form.elements[name]: у группы радиокнопок elements вернет список без focus()
+  if (names.length > 0) form.querySelector(`[name="${names[0]}"]`).focus();
+
+  return names.length > 0;
+};
+
+/*
+  Отправка формы как JSON (вход, регистрация, отзыв). Повторная отправка блокируется
+  на время запроса; при 403/500/сбое сети введенные данные остаются в форме.
+  onSuccess вызывается при 200/201. onUnauthorized — при 401 (по умолчанию показывает ответ сервера).
+*/
+const sendJsonForm = async (form, { url, submitButton, setStatus, body, onSuccess, onUnauthorized, failText }) => {
+  if (form.dataset.sending === 'true') return;
+  form.dataset.sending = 'true';
+  submitButton.disabled = true;
+  setStatus('Отправка…');
+
+  try {
+    const { status, payload } = await apiRequest(url, { method: 'POST', body });
+
+    if ((status === 200 || status === 201) && payload) {
+      await onSuccess(payload);
+      return;
+    }
+
+    if (status === 422 && payload?.errors && showServerErrors(form, payload.errors)) {
+      setStatus('Сервер не принял данные. Исправьте поля, отмеченные ошибкой.', 'error');
+      return;
+    }
+
+    if (status === 401) {
+      if (onUnauthorized) await onUnauthorized();
+      else setStatus(payload?.error ?? 'Требуется вход.', 'error');
+      return;
+    }
+
+    if (status === 403) {
+      // Токен устарел (например, сессия истекла): берем новый, данные формы остаются
+      await refreshSession();
+      setStatus('Сессия устарела. Данные сохранены — отправьте форму ещё раз.', 'error');
+      return;
+    }
+
+    throw new Error(`Ошибка сервера: HTTP ${status}`);
+  } catch (error) {
+    // 500 или обрыв сети: введённые данные остаются в форме, можно отправить ещё раз
+    console.error(error);
+    setStatus(failText, 'error');
+  } finally {
+    form.dataset.sending = 'false';
+    submitButton.disabled = false;
+  }
+};
+
+const makeStatusSetter = (element) => (text, kind = '') => {
+  element.textContent = text;
+  element.hidden = text === '';
+  element.classList.toggle('auth-form__status--error', kind === 'error');
+  element.classList.toggle('auth-form__status--success', kind === 'success');
+};
+
 /*
   Общая настройка формы: novalidate-проверка, ошибки после первой попытки отправки,
   обновление при вводе, фокус на первое ошибочное поле.
@@ -417,22 +607,38 @@ const setupForm = (form, { applyCustomRules, onValid }) => {
 
 const loginForm = document.querySelector('#login-form');
 const loginStatus = document.querySelector('#login-status');
+const loginSubmit = document.querySelector('#login-submit');
 const registerForm = document.querySelector('#register-form');
-const registerResult = document.querySelector('#register-result');
-const registerSummary = document.querySelector('#register-summary');
-const registerJson = document.querySelector('#register-json');
-const registerAgain = document.querySelector('#register-again');
+const registerStatus = document.querySelector('#register-status');
+const registerSubmit = document.querySelector('#register-submit');
 
-if (loginForm && loginStatus && registerForm && registerResult && registerSummary && registerJson && registerAgain) {
-  /* Вход: серверной части пока нет, поэтому только проверка полей */
-  setupForm(loginForm, {
-    onValid: () => {
-      loginStatus.textContent = 'Поля заполнены верно. Вход заработает, когда появится серверная часть: данные никуда не отправлены.';
-      loginStatus.hidden = false;
-    },
+if (loginForm && loginStatus && loginSubmit && registerForm && registerStatus && registerSubmit) {
+  const setLoginStatus = makeStatusSetter(loginStatus);
+  const setRegisterStatus = makeStatusSetter(registerStatus);
+
+  /* Вход */
+  const resetLogin = setupForm(loginForm, {
+    onValid: (form) => sendJsonForm(form, {
+      url: LOGIN_URL,
+      submitButton: loginSubmit,
+      setStatus: setLoginStatus,
+      // Пароль берем как есть: trim() изменил бы пароль
+      body: { email: form.elements.email.value.trim(), password: form.elements.password.value },
+      onSuccess: (payload) => {
+        auth.user = payload.user;
+        auth.csrfToken = payload.csrfToken; // после входа токен новый
+        auth.failed = false;
+        resetLogin();
+        setLoginStatus('');
+        document.dispatchEvent(new CustomEvent('auth:changed'));
+        document.dispatchEvent(new CustomEvent('auth:close'));
+        logoutButton?.focus();
+      },
+      failText: 'Не удалось выполнить вход. Введённые данные сохранены — попробуйте ещё раз.',
+    }),
   });
   loginForm.addEventListener('input', () => {
-    loginStatus.hidden = true;
+    if (loginForm.dataset.sending !== 'true') setLoginStatus('');
   });
 
   /* Регистрация */
@@ -459,39 +665,44 @@ if (loginForm && loginStatus && registerForm && registerResult && registerSummar
     checkPasswordMatch(form);
   };
 
-  // Данные формы -> объект с приведением типов. Пароль намеренно не читаем.
+  // Данные формы -> объект с приведением типов. Пароли не обрезаются.
   const collectRegisterData = (form) => {
     const formData = new FormData(form);
-    const brandId = Number(formData.get('brand')); // '' -> 0
 
     return {
       name: formData.get('name').trim(),
       email: formData.get('email').trim(),
-      brandId: brandId || null,
-      brand: carsData.find((car) => car.id === brandId)?.brand ?? null,
+      brand_id: Number(formData.get('brand_id')) || null, // '' -> null
       interest: formData.get('interest'),
+      password: formData.get('password'),
+      password_confirm: formData.get('password_confirm'),
       agreement: formData.has('agreement'), // чекбокс -> boolean
     };
   };
 
   const resetRegister = setupForm(registerForm, {
     applyCustomRules: applyRegisterRules,
-    onValid: (form) => {
-      const data = collectRegisterData(form);
+    onValid: (form) => sendJsonForm(form, {
+      url: REGISTER_URL,
+      submitButton: registerSubmit,
+      setStatus: setRegisterStatus,
+      body: collectRegisterData(form),
+      onSuccess: (payload) => {
+        const email = payload.email;
 
-      registerSummary.textContent = `Спасибо, ${data.name}! Аккаунт появится, когда будет готова серверная часть.`;
-      registerJson.textContent = JSON.stringify(data, null, 2);
-      registerForm.hidden = true;
-      registerResult.hidden = false;
-      registerResult.focus();
-    },
+        resetRegister();
+        setRegisterStatus('');
+        // Аккаунт создан, но вход не выполнен: переходим к форме входа с подсказкой
+        document.dispatchEvent(new CustomEvent('auth:show-login'));
+        loginForm.elements.email.value = email;
+        setLoginStatus(`Аккаунт создан, ${payload.name}. Теперь войдите.`, 'success');
+        loginForm.elements.password.focus();
+      },
+      failText: 'Не удалось зарегистрироваться. Введённые данные сохранены — попробуйте ещё раз.',
+    }),
   });
-
-  registerAgain.addEventListener('click', () => {
-    resetRegister();
-    registerResult.hidden = true;
-    registerForm.hidden = false;
-    registerForm.querySelector('[name="name"]').focus();
+  registerForm.addEventListener('input', () => {
+    if (registerForm.dataset.sending !== 'true') setRegisterStatus('');
   });
 }
 
@@ -566,8 +777,6 @@ const reviewSubmit = document.querySelector('#review-submit');
 const reviewStatus = document.querySelector('#review-status');
 
 if (reviewForm && reviewSubmit && reviewStatus) {
-  let isSending = false; // пока запрос идёт, повторная отправка запрещена
-
   const setReviewStatus = (text, kind = '') => {
     reviewStatus.textContent = text;
     reviewStatus.hidden = text === '';
@@ -575,77 +784,45 @@ if (reviewForm && reviewSubmit && reviewStatus) {
     reviewStatus.classList.toggle('auth-form__status--success', kind === 'success');
   };
 
-  // Правило, которое нельзя выразить атрибутом: имя или отзыв из одних пробелов не считаются заполненными.
+  // Правило, которое нельзя выразить атрибутом: отзыв из одних пробелов не считается заполненным.
   const applyReviewRules = (form) => {
-    const { author, text } = form.elements;
+    const { text } = form.elements;
 
-    author.setCustomValidity(author.value !== '' && author.value.trim().length < 2
-      ? 'Имя должно содержать не менее 2 символов, не считая пробелов.' : '');
     text.setCustomValidity(text.value !== '' && text.value.trim().length < 10
       ? 'Отзыв должен содержать не менее 10 символов, не считая пробелов.' : '');
   };
 
+  // Автора и user_id клиент не отправляет: сервер берет автора из сессии
   const collectReviewData = (form) => {
     const formData = new FormData(form);
 
     return {
-      author: formData.get('author').trim(),
       brand_id: Number(formData.get('brand_id')) || null,
       rating: Number(formData.get('rating')) || null,
       text: formData.get('text').trim(),
     };
   };
 
-  // 422: ошибки сервера показываем у тех же полей, где показываем ошибки браузера
-  const showServerErrors = (form, errors) => {
-    const names = Object.keys(errors).filter((name) => form.elements[name]);
-
-    names.forEach((name) => setFieldError(form, name, String(errors[name])));
-    if (names.length > 0) form.elements[names[0]].focus();
-
-    return names.length > 0;
-  };
-
-  const sendReview = async (form) => {
-    if (isSending) return; // второй клик во время отправки ничего не создаёт
-    isSending = true;
-    reviewSubmit.disabled = true;
-    setReviewStatus('Отправка…');
-
-    try {
-      const response = await fetch(REVIEWS_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(collectReviewData(form)),
-      });
-
-      // Тело ответа может оказаться не JSON (например, страница ошибки прокси)
-      const payload = await response.json().catch(() => null);
-
-      if (response.status === 201 && payload) {
-        // Успех: показываем сохранённую запись первой, форму очищаем
-        reviewsList?.prepend(createReviewCard(payload));
-        if (reviewsEmpty) reviewsEmpty.hidden = true;
-        resetReview();
-        setReviewStatus(`Спасибо, ${payload.author}! Отзыв о марке ${payload.brand} сохранён.`, 'success');
-        return;
-      }
-
-      if (response.status === 422 && payload?.errors && showServerErrors(form, payload.errors)) {
-        setReviewStatus('Сервер не принял данные. Исправьте поля, отмеченные ошибкой.', 'error');
-        return;
-      }
-
-      throw new Error(`Ошибка сервера: HTTP ${response.status}`);
-    } catch (error) {
-      // 500 или обрыв сети: введённые данные остаются в форме, можно отправить ещё раз
-      console.error(error);
-      setReviewStatus('Не удалось отправить отзыв. Введённые данные сохранены — попробуйте ещё раз.', 'error');
-    } finally {
-      isSending = false;
-      reviewSubmit.disabled = false;
-    }
-  };
+  const sendReview = (form) => sendJsonForm(form, {
+    url: REVIEWS_URL,
+    submitButton: reviewSubmit,
+    setStatus: setReviewStatus,
+    body: collectReviewData(form),
+    onSuccess: (payload) => {
+      // Успех: показываем сохранённую запись первой, форму очищаем
+      reviewsList?.prepend(createReviewCard(payload));
+      if (reviewsEmpty) reviewsEmpty.hidden = true;
+      resetReview();
+      setReviewStatus(`Спасибо, ${payload.author}! Отзыв о марке ${payload.brand} сохранён.`, 'success');
+    },
+    // 401: вход закончился (например, выход в другой вкладке). Форма скроется, текст в ней останется.
+    onUnauthorized: async () => {
+      await refreshSession();
+      setReviewStatus('');
+      showAuthNotice('Вход закончился. Войдите снова — текст отзыва сохранён в форме.');
+    },
+    failText: 'Не удалось отправить отзыв. Введённые данные сохранены — попробуйте ещё раз.',
+  });
 
   const resetReview = setupForm(reviewForm, {
     applyCustomRules: applyReviewRules,
@@ -653,6 +830,12 @@ if (reviewForm && reviewSubmit && reviewStatus) {
   });
 
   reviewForm.addEventListener('input', () => {
-    if (!isSending) setReviewStatus('');
+    if (reviewForm.dataset.sending !== 'true') setReviewStatus('');
+  });
+
+  // Явный выход: введённое одним пользователем не должно остаться в форме для следующего
+  document.addEventListener('auth:logout', () => {
+    resetReview();
+    setReviewStatus('');
   });
 }

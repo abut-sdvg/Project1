@@ -165,3 +165,14 @@ select.auth-form__input {
   cursor: not-allowed;
   transform: none;
 }
+
+
+/* Сообщение о состоянии входа под шапкой (выход не удался, вход закончился) */
+.auth-notice {
+  max-width: 560px;
+  margin: var(--space-4, 16px) auto 0;
+}
+
+.auth-notice[hidden] {
+  display: none;
+}

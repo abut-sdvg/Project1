@@ -56,3 +56,18 @@
   background-color: var(--color-accent, #e8622c);
   color: var(--color-on-accent, #0a0b0d);
 }
+
+.site-header__account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 12px);
+}
+
+.site-header__user {
+  color: var(--color-text-muted, #a3a7ad);
+  font-size: var(--font-size-sm, 0.875rem);
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
