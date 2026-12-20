@@ -91,7 +91,9 @@ project/
 
 
 1. Открыть репозиторий в **Codespaces** (папка `.devcontainer` уже в проекте), ветка `lab/08-auth-security`. В OpenServer или MAMP — положить проект в папку сайтов и запустить Apache и MySQL.
-2. Создать (или **пересоздать**, если он остался от практики №7) файл настроек: скопировать `config/config.example.php` в `config/config.php`. В Codespaces и OpenServer менять ничего не нужно (`root`, пустой пароль); в MAMP порт `8889` и пароль `root`. В новом файле есть блок `session`: в Codespaces `cookie_secure => true` (сайт открывается по HTTPS), в OpenServer/MAMP по `http://localhost` — `false`. Старый `config.php` без этого блока работает, но тогда `Secure` включается только при настоящем HTTPS и в Codespaces cookie `Secure` не получит.
+2. Создать (или пересоздать, если он остался от практики №7) файл настроек: скопировать `config/config.example.php` в `config/config.php`. Параметры базы (`root`, пустой пароль) менять не нужно; в MAMP порт `8889` и пароль `root`. Настройка cookie сессии `session.cookie_secure`:
+   - **Codespaces (HTTPS): `true`**, это значение из образца, ничего менять не нужно;
+   - **OpenServer/MAMP по `http://localhost`: `false`**, иначе браузер может не сохранить cookie и вход не сработает.
 3. База данных.
 
    **Новая или учебная база** (таблицы пересоздаются, данные удалятся):
