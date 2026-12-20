@@ -19,7 +19,11 @@
                     <li class="main-nav__item"><a class="main-nav__link" href="statistics.html">Статистика</a></li>
                 </ul>
             </nav>
-            <button class="site-header__login" type="button" id="open-auth" aria-haspopup="dialog" aria-controls="auth-overlay" aria-expanded="false">Войти</button>
+            <div class="site-header__account">
+                <span class="site-header__user" id="header-user" hidden></span>
+                <button class="site-header__login" type="button" id="open-auth" aria-haspopup="dialog" aria-controls="auth-overlay" aria-expanded="false">Войти</button>
+                <button class="site-header__login" type="button" id="logout-button" hidden>Выйти</button>
+            </div>
         </div>
     </header>
 
@@ -48,15 +52,9 @@
                     <p class="auth-form__error" id="login-password-error" data-error-for="password" hidden></p>
                 </div>
 
-                <div class="auth-form__checkbox-field">
-                    <input type="checkbox" id="login-remember" name="remember">
-                    <label for="login-remember">Запомнить меня</label>
-                    <a href="forgot-password.html">Забыли пароль?</a>
-                </div>
-
                 <p class="auth-form__status" id="login-status" role="status" hidden></p>
 
-                <button class="button button--primary" type="submit">Войти</button>
+                <button class="button button--primary" type="submit" id="login-submit">Войти</button>
             </form>
 
             <p class="auth-form__switch">Нет аккаунта? <a href="#register-section">Зарегистрироваться</a></p>
@@ -83,9 +81,10 @@
 
                 <div class="auth-form__field">
                     <label class="auth-form__label" for="register-brand">Любимая марка</label>
-                    <select class="auth-form__input" id="register-brand" name="brand">
+                    <select class="auth-form__input" id="register-brand" name="brand_id">
                         <option value="">Не выбрано</option>
                     </select>
+                    <p class="auth-form__error" id="register-brand-error" data-error-for="brand_id" hidden></p>
                 </div>
 
                 <fieldset class="auth-form__fieldset">
@@ -99,19 +98,19 @@
                 <div class="auth-form__field">
                     <label class="auth-form__label" for="register-password">Пароль</label>
                     <div class="auth-form__password">
-                        <input class="auth-form__input" type="password" id="register-password" name="password" placeholder="Придумайте пароль" required autocomplete="new-password" minlength="8" pattern="(?=.*\d)(?=.*[A-Za-zА-Яа-яЁё]).{8,}" aria-describedby="register-password-hint">
+                        <input class="auth-form__input" type="password" id="register-password" name="password" placeholder="Придумайте пароль" required autocomplete="new-password" minlength="12" aria-describedby="register-password-hint">
                         <button class="auth-form__toggle" type="button" data-password-toggle aria-controls="register-password" aria-pressed="false" aria-label="Показать пароль">
                             <img src="assets/images/eye.png" alt="" width="16" height="16">
                         </button>
                     </div>
-                    <p class="auth-form__hint" id="register-password-hint">Не менее 8 символов, включая буквы и цифры.</p>
+                    <p class="auth-form__hint" id="register-password-hint">От 12 символов, не более 72 байт (русская буква занимает 2 байта). Пробелы в начале и конце считаются частью пароля.</p>
                     <p class="auth-form__error" id="register-password-error" data-error-for="password" hidden></p>
                 </div>
 
                 <div class="auth-form__field">
                     <label class="auth-form__label" for="register-password-confirm">Подтверждение пароля</label>
                     <div class="auth-form__password">
-                        <input class="auth-form__input" type="password" id="register-password-confirm" name="password_confirm" placeholder="Повторите пароль" required autocomplete="new-password" minlength="8">
+                        <input class="auth-form__input" type="password" id="register-password-confirm" name="password_confirm" placeholder="Повторите пароль" required autocomplete="new-password" minlength="12">
                         <button class="auth-form__toggle" type="button" data-password-toggle aria-controls="register-password-confirm" aria-pressed="false" aria-label="Показать пароль">
                             <img src="assets/images/eye.png" alt="" width="16" height="16">
                         </button>
@@ -128,20 +127,16 @@
                 </div>
                 <p class="auth-form__error" id="register-agreement-error" data-error-for="agreement" hidden></p>
 
-                <button class="button button--primary" type="submit">Зарегистрироваться</button>
-            </form>
+                <p class="auth-form__status" id="register-status" role="status" hidden></p>
 
-            <div class="auth-form__result" id="register-result" tabindex="-1" hidden>
-                <h3 class="auth-form__result-title">Данные приняты</h3>
-                <p id="register-summary"></p>
-                <pre class="auth-form__json" id="register-json"></pre>
-                <p class="auth-form__hint">Данные никуда не отправлены. Пароль в результат не входит.</p>
-                <button class="button" type="button" id="register-again">Заполнить заново</button>
-            </div>
+                <button class="button button--primary" type="submit" id="register-submit">Зарегистрироваться</button>
+            </form>
 
             <p class="auth-form__switch">Уже есть аккаунт? <a href="#login-section">Войти</a></p>
         </section>
     </div>
+
+    <p class="auth-form__status auth-form__status--error auth-notice" id="auth-notice" role="alert" hidden></p>
 
     <main>
         <section class="hero" aria-labelledby="hero-title">
@@ -241,14 +236,15 @@
 
                 <section class="review-form" aria-labelledby="review-form-title">
                     <h3 class="review-form__title" id="review-form-title">Оставить отзыв</h3>
-                    <p class="auth-form__lead">Расскажите, что вам понравилось. Пароль и почта не нужны.</p>
+                    <p class="auth-form__lead">Расскажите, что вам понравилось. Оставлять отзывы могут только вошедшие пользователи.</p>
 
-                    <form id="review-form" novalidate>
-                        <div class="auth-form__field">
-                            <label class="auth-form__label" for="review-author">Имя</label>
-                            <input class="auth-form__input" type="text" id="review-author" name="author" placeholder="Как к вам обращаться?" required minlength="2" maxlength="50" autocomplete="name">
-                            <p class="auth-form__error" id="review-author-error" data-error-for="author" hidden></p>
-                        </div>
+                    <p class="auth-form__status" id="review-session-status" role="status">Проверяем вход…</p>
+                    <p class="review-form__guest" id="review-guest" hidden>
+                        Чтобы оставить отзыв, <button class="link-button" type="button" id="review-login">войдите</button> или зарегистрируйтесь.
+                    </p>
+
+                    <form id="review-form" novalidate hidden>
+                        <p class="auth-form__hint" id="review-as"></p>
 
                         <div class="auth-form__field">
                             <label class="auth-form__label" for="review-brand">Марка</label>

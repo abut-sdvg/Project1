@@ -116,15 +116,15 @@ function find_review(PDO $pdo, int $id): ?array
     return $row === false ? null : format_review($row);
 }
 
-// Есть ли уже точно такой же отзыв (та же марка, автор и текст) — защита от дубликатов.
+// Есть ли уже точно такой же отзыв (та же марка, тот же пользователь и текст) — защита от дубликатов.
 function review_exists(PDO $pdo, array $review): bool
 {
     $statement = $pdo->prepare(
-        'SELECT 1 FROM reviews WHERE brand_id = :brand_id AND author = :author AND text = :text LIMIT 1'
+        'SELECT 1 FROM reviews WHERE brand_id = :brand_id AND user_id = :user_id AND text = :text LIMIT 1'
     );
     $statement->execute([
         'brand_id' => $review['brand_id'],
-        'author' => $review['author'],
+        'user_id' => $review['user_id'],
         'text' => $review['text'],
     ]);
 
@@ -139,28 +139,18 @@ function review_exists(PDO $pdo, array $review): bool
   Дополнительно два правила, которые знает только сервер: марка должна существовать
   в базе, а такой же отзыв не должен быть опубликован повторно.
 
+  Автора сервер берет из сессии ($user), а не из запроса: поля author и user_id в теле
+  запроса игнорируются, даже если клиент их прислал.
+
   Возвращает [чистые данные, ошибки по полям]. Если ошибок нет, второй элемент — пустой массив.
 */
-function validate_review(PDO $pdo, array $input): array
+function validate_review(PDO $pdo, array $input, array $user): array
 {
     $errors = [];
-    $review = [];
-
-    // Автор: строка без пробелов по краям; длина в символах (mb_strlen: кириллица — 2 байта).
-    $author = $input['author'] ?? null;
-
-    if (!is_string($author) || trim($author) === '') {
-        $errors['author'] = 'Введите имя';
-    } else {
-        $author = trim($author);
-        $length = mb_strlen($author);
-
-        if ($length < AUTHOR_MIN || $length > AUTHOR_MAX) {
-            $errors['author'] = sprintf('Имя — от %d до %d символов', AUTHOR_MIN, AUTHOR_MAX);
-        } else {
-            $review['author'] = $author;
-        }
-    }
+    $review = [
+        'user_id' => $user['id'],
+        'author' => $user['name'],
+    ];
 
     // Марка: целое число и такая запись должна быть в базе. Список марок знает только сервер.
     $brandId = $input['brand_id'] ?? null;
@@ -212,8 +202,8 @@ function validate_review(PDO $pdo, array $input): array
 function insert_review(PDO $pdo, array $review): int
 {
     $statement = $pdo->prepare(
-        'INSERT INTO reviews (brand_id, author, rating, text)
-         VALUES (:brand_id, :author, :rating, :text)'
+        'INSERT INTO reviews (brand_id, user_id, author, rating, text)
+         VALUES (:brand_id, :user_id, :author, :rating, :text)'
     );
 
     $statement->execute($review);
